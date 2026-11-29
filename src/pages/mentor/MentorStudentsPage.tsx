@@ -31,7 +31,7 @@ export default function MentorStudentsPage() {
 
   return (
     <div>
-      <PageHeader title="Students" description="Students you have mentored or have sessions booked with" />
+      <PageHeader eyebrow="Your mentees" title="Students" description="Students you have mentored or have sessions booked with" />
 
       <AsyncContent query={sessions} loading={<ListSkeleton rows={3} rowClassName="h-16" />}>
         {(list) => {

@@ -32,7 +32,8 @@ export default function MentorDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Good to see you, ${firstName(user?.name ?? 'there')}`}
+        eyebrow="Overview"
+        title={<>Good to see you, <span className="text-coral">{firstName(user?.name ?? 'there')}</span></>}
         description={upcoming && `You have ${upcoming.length} upcoming ${upcoming.length === 1 ? 'session' : 'sessions'}.`}
         actions={<Button asChild><Link to={paths.mentorArea.availability}>Manage availability <ArrowRight /></Link></Button>}
       />
@@ -57,7 +58,7 @@ export default function MentorDashboardPage() {
         <Card>
           <CardHeader
             title="Upcoming sessions"
-            action={<Button asChild variant="ghost" size="sm"><Link to={paths.mentorArea.sessions}>See all</Link></Button>}
+            action={<Button asChild variant="ghost" size="sm" className="text-coral hover:text-coral-deep"><Link to={paths.mentorArea.sessions}>See all</Link></Button>}
           />
           <CardBody>
             <AsyncContent query={sessions} loading={<ListSkeleton rows={2} rowClassName="h-16" />}>

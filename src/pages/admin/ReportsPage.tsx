@@ -128,6 +128,7 @@ export default function ReportsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Safety"
         title="Reports"
         description={openCount !== undefined ? `${openCount} ${openCount === 1 ? 'report needs' : 'reports need'} a decision` : 'Reports raised by students and mentors'}
         actions={

@@ -65,6 +65,7 @@ export default function AvailabilityPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Your time"
         title="Availability"
         description={`Open times students can book, shown in ${viewerTimezone()}.`}
         actions={<Button onClick={openDialog} disabled={!slots.data}><Plus /> Add times</Button>}

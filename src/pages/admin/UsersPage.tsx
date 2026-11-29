@@ -38,7 +38,7 @@ export default function UsersPage() {
 
   return (
     <div>
-      <PageHeader title="Users" description="Find accounts and manage their access" />
+      <PageHeader eyebrow="Accounts" title="Users" description="Find accounts and manage their access" />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <SearchInput
