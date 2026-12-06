@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, CalendarClock, CalendarDays, Check, List, Search, X } from 'lucide-react';
+import { Calendar, CalendarClock, CalendarDays, CheckCircle2, Check, List, Search, X } from 'lucide-react';
 import type { Session, SessionStatus } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -10,13 +10,14 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
 import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
+import { ChangeTimeSlotDialog } from '@/components/booking/ChangeTimeSlotDialog';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { SessionCard } from '@/components/booking/SessionCard';
 import { SessionsWeekView } from '@/components/sessions/SessionsWeekView';
 import { useMySessions, useRespondToRequest } from '@/data/sessions';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { cn } from '@/lib/cn';
-import { awaitsPayment, joinState, needsMentorAnswer, sortByStart } from '@/lib/sessions';
+import { awaitsPayment, canReschedule, joinState, needsMentorAnswer, sortByStart } from '@/lib/sessions';
 import { paths } from '@/app/paths';
 
 type ViewerRole = 'STUDENT' | 'MENTOR';
@@ -73,6 +74,8 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
   const meeting = useMeetingJoin();
   const [view, setView] = useState<'list' | 'week'>('list');
   const [declining, setDeclining] = useState<Session | null>(null);
+  const [changing, setChanging] = useState<Session | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const student = role === 'STUDENT';
   const area = student ? paths.student : paths.mentorArea;
   const counterpart = student ? 'mentor' : 'student';
@@ -98,6 +101,11 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
         {meeting.isParticipant(session) && joinState(session, meeting.now) === 'preparing' && (
           <span className="text-xs text-ink-secondary">Meeting link is being created</span>
         )}
+        {student && (session.status === 'PENDING' || session.status === 'CONFIRMED') && canReschedule(session) && (
+          <Button size="sm" variant="secondary" onClick={() => { setNotice(null); setChanging(session); }}>
+            <CalendarClock /> Change time slot
+          </Button>
+        )}
         <Button asChild size="sm" variant="secondary"><Link to={area.session(session.id)}>View details</Link></Button>
         {student && session.status === 'COMPLETED' && !session.reviewed && <Badge tone="brand">Waiting for your review</Badge>}
       </>
@@ -121,6 +129,11 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
           </>
         }
       />
+      {notice && (
+        <p role="status" className="mb-4 flex items-start gap-2 rounded-xl bg-success-soft p-3 text-sm text-success">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> {notice}
+        </p>
+      )}
       {respond.error && !declining && <p role="alert" className="mb-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">{respond.error.message}</p>}
 
       <AsyncContent query={sessions} loading={<ListSkeleton rows={3} />}>
@@ -159,6 +172,17 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
           )
         }
       </AsyncContent>
+
+      {changing && (
+        <ChangeTimeSlotDialog
+          session={changing}
+          onClose={() => setChanging(null)}
+          onDone={() => {
+            setNotice(`Request sent. ${changing.mentorName} will pick a new time, and your session stays as it is until then.`);
+            setChanging(null);
+          }}
+        />
+      )}
 
       {declining && (
         <ReasonDialog
