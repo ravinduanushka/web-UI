@@ -1,5 +1,5 @@
 import { CalendarClock, Check, CheckCircle2, MessageSquare, Star, X } from 'lucide-react';
-import type { Session } from '@/types';
+import type { RescheduleRequest, Session } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -11,15 +11,19 @@ import { awaitsPayment, canCancel, canReschedule, hasStarted, needsMentorAnswer 
 interface SessionActionsProps {
   session: Session;
   viewerRole: 'STUDENT' | 'MENTOR';
-  // mentors may move a session only once the api allows it
-  mentorCanReschedule: boolean;
+  // the open slot change request of this session, if any
+  changeRequest?: RescheduleRequest | null;
+  answeringChange?: boolean;
   accepting?: boolean;
   completing?: boolean;
   messaging?: boolean;
   onAccept: () => void;
   onDecline: () => void;
   onCancel: () => void;
-  onReschedule: () => void;
+  // students ask for a change, mentors pick the new time or decline
+  onRequestChange: () => void;
+  onChooseTime: () => void;
+  onDeclineChange: () => void;
   onComplete: () => void;
   onReview: () => void;
   onMessage: () => void;
@@ -32,12 +36,12 @@ function Hint({ children }: { children: string }) {
 
 // every action the viewer can take on this session, with the reason when one is not available
 export function SessionActions(props: SessionActionsProps) {
-  const { session, viewerRole, mentorCanReschedule, accepting, completing, messaging, now = new Date() } = props;
+  const { session, viewerRole, changeRequest, answeringChange, accepting, completing, messaging, now = new Date() } = props;
   const student = viewerRole === 'STUDENT';
   const other = student ? 'mentor' : 'student';
   const pending = session.status === 'PENDING';
   const confirmed = session.status === 'CONFIRMED';
-  const movable = (student || mentorCanReschedule) && canReschedule(session, now);
+  const movable = confirmed && canReschedule(session, now);
   const cancellable = canCancel(session, now);
 
   return (
@@ -74,8 +78,31 @@ export function SessionActions(props: SessionActionsProps) {
 
         {(pending || confirmed) && (
           <>
-            {movable && (
-              <Button variant="secondary" className="w-full" onClick={props.onReschedule}><CalendarClock /> Change the time</Button>
+            {changeRequest && !student && (
+              <div className="space-y-2 rounded-xl bg-brand-soft p-3">
+                <p className="text-sm text-ink">
+                  {session.studentName} asked for another time{changeRequest.note ? `: “${changeRequest.note}”` : '.'}
+                </p>
+                {movable ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button size="sm" variant="secondary" disabled={answeringChange} onClick={props.onDeclineChange}><X /> Decline</Button>
+                    <Button size="sm" disabled={answeringChange} onClick={props.onChooseTime}><CalendarClock /> Choose time</Button>
+                  </div>
+                ) : (
+                  <Hint>{`The session is too close to the start to move. Decline the request or message the ${other}.`}</Hint>
+                )}
+                {!movable && (
+                  <Button size="sm" variant="secondary" className="w-full" disabled={answeringChange} onClick={props.onDeclineChange}><X /> Decline</Button>
+                )}
+              </div>
+            )}
+            {changeRequest && student && (
+              <p className="rounded-xl bg-brand-soft p-3 text-sm text-ink">
+                Slot change requested. Your session stays at its current time until {session.mentorName} picks a new one.
+              </p>
+            )}
+            {movable && student && !changeRequest && (
+              <Button variant="secondary" className="w-full" onClick={props.onRequestChange}><CalendarClock /> Request slot change</Button>
             )}
             {confirmed && !canReschedule(session, now) && (
               <Hint>{`Times can change up to ${CANCELLATION_WINDOW_HOURS} hours before the start.`}</Hint>

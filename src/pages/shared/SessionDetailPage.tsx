@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, CheckCircle2, CreditCard, RotateCcw } from 'lucide-react';
-import type { Session, SessionTask, SessionTaskType } from '@/types';
+import type { RescheduleRequest, Session, SessionTask, SessionTaskType } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import { MeetingLinkDialog } from '@/components/booking/MeetingLinkDialog';
 import { PaymentResultBanner } from '@/components/booking/PaymentResultBanner';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { RescheduleDialog } from '@/components/booking/RescheduleDialog';
+import { RequestSlotChangeDialog } from '@/components/booking/RequestSlotChangeDialog';
 import { ReviewDialog } from '@/components/booking/ReviewDialog';
 import { SessionStatusBadge } from '@/components/booking/SessionStatusBadge';
 import { SessionActions } from '@/components/sessions/SessionActions';
@@ -28,13 +29,18 @@ import { useCreateSessionTask, useDeleteSessionTask, useSessionTasks, useUpdateS
 import {
   useCancelSession,
   useCompleteSession,
-  useRescheduleSession,
   useRespondToRequest,
   useReviewSession,
   useSessionDetails,
   useSessionLoadCount,
   useUpdateMeetingLink,
 } from '@/data/sessions';
+import {
+  useApproveRescheduleRequest,
+  useCreateRescheduleRequest,
+  useRejectRescheduleRequest,
+  useRescheduleRequests,
+} from '@/data/rescheduleRequests';
 import { PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
 import { isFeatureOn } from '@/config/features';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
@@ -46,21 +52,37 @@ type ViewerRole = 'STUDENT' | 'MENTOR';
 
 const areaFor = (role: ViewerRole) => (role === 'STUDENT' ? paths.student : paths.mentorArea);
 
-// students pick from the mentor's open slots, mentors from their own
-function MoveSessionDialog({ session, role, onDone, onClose }: { session: Session; role: ViewerRole; onDone: () => void; onClose: () => void }) {
-  const mentorSlots = useMentorSlots(role === 'STUDENT' ? session.mentorId ?? '' : '');
-  const mySlots = useMySlots();
-  const reschedule = useRescheduleSession();
+// the student asks for another time, the mentor never moves a session without a request
+function RequestChangeDialog({ session, onDone, onClose }: { session: Session; onDone: () => void; onClose: () => void }) {
+  const slots = useMentorSlots(session.mentorId ?? '');
+  const create = useCreateRescheduleRequest();
+  return (
+    <RequestSlotChangeDialog
+      session={session}
+      slots={slots}
+      saving={create.isPending}
+      saveError={create.error?.message}
+      onClose={onClose}
+      onSend={({ note, preferredSlotIds }) => create.mutate({ sessionId: session.id, note, preferredSlotIds }, { onSuccess: onDone })}
+    />
+  );
+}
+
+// the mentor picks one of their own free slots to answer a request
+function ChooseTimeDialog({ session, request, onDone, onClose }: { session: Session; request: RescheduleRequest; onDone: () => void; onClose: () => void }) {
+  const slots = useMySlots();
+  const approve = useApproveRescheduleRequest();
   return (
     <RescheduleDialog
       session={session}
-      withName={role === 'STUDENT' ? session.mentorName : session.studentName}
-      slots={role === 'STUDENT' ? mentorSlots : mySlots}
-      notice={`${role === 'STUDENT' ? 'Your mentor' : 'The student'} is notified of the new time.`}
-      saving={reschedule.isPending}
-      saveError={reschedule.error?.message}
+      withName={session.studentName}
+      slots={slots}
+      request={request}
+      notice="The student is notified of the new time."
+      saving={approve.isPending}
+      saveError={approve.error?.message}
       onClose={onClose}
-      onConfirm={(slot) => reschedule.mutate({ sessionId: session.id, slotId: slot.id }, { onSuccess: onDone })}
+      onConfirm={(slot) => approve.mutate({ requestId: request.id, slotId: slot.id }, { onSuccess: onDone })}
     />
   );
 }
@@ -203,7 +225,7 @@ function PaymentAndRefundCard({ session }: { session: Session }) {
   );
 }
 
-type OpenDialog = 'cancel' | 'decline' | 'move' | 'review' | 'link' | null;
+type OpenDialog = 'cancel' | 'decline' | 'requestChange' | 'chooseTime' | 'declineChange' | 'review' | 'link' | null;
 
 interface PaymentReturn {
   checking: boolean;
@@ -218,6 +240,9 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
   const complete = useCompleteSession();
   const review = useReviewSession();
   const updateLink = useUpdateMeetingLink();
+  const changeRequests = useRescheduleRequests(session.id);
+  const rejectChange = useRejectRescheduleRequest();
+  const openRequest = changeRequests.data?.find((r) => r.status === 'PENDING') ?? null;
   const startConversation = useStartConversation();
   const meeting = useMeetingJoin();
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -227,7 +252,7 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
   const error = respond.error ?? complete.error ?? startConversation.error;
 
   function open(next: OpenDialog) {
-    [cancel, respond, review, updateLink].forEach((m) => m.reset());
+    [cancel, respond, review, updateLink, rejectChange].forEach((m) => m.reset());
     setNotice(null);
     setDialog(next);
   }
@@ -290,14 +315,17 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
         <SessionActions
           session={session}
           viewerRole={role}
-          mentorCanReschedule={isFeatureOn('mentorReschedule')}
+          changeRequest={openRequest}
+          answeringChange={rejectChange.isPending}
           accepting={respond.isPending}
           completing={complete.isPending}
           messaging={startConversation.isPending}
           onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and the Google Meet link appears below once it is created.`) })}
           onDecline={() => open('decline')}
           onCancel={() => open('cancel')}
-          onReschedule={() => open('move')}
+          onRequestChange={() => open('requestChange')}
+          onChooseTime={() => open('chooseTime')}
+          onDeclineChange={() => open('declineChange')}
           onComplete={() => complete.mutate(session.id, { onSuccess: finish('Marked as completed. You can now review the session.') })}
           onReview={() => open('review')}
           onMessage={message}
@@ -326,8 +354,22 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
           onConfirm={(reason) => respond.mutate({ requestId: session.id, accept: false, reason }, { onSuccess: finish('Request declined.') })}
         />
       )}
-      {dialog === 'move' && (
-        <MoveSessionDialog session={session} role={role} onClose={() => setDialog(null)} onDone={finish(`Moved. ${otherName} has been notified of the new time.`)} />
+      {dialog === 'requestChange' && (
+        <RequestChangeDialog session={session} onClose={() => setDialog(null)} onDone={finish(`Request sent. ${otherName} will pick a new time, and your session stays as it is until then.`)} />
+      )}
+      {dialog === 'chooseTime' && openRequest && (
+        <ChooseTimeDialog session={session} request={openRequest} onClose={() => setDialog(null)} onDone={finish(`Moved. ${otherName} has been notified of the new time.`)} />
+      )}
+      {dialog === 'declineChange' && openRequest && (
+        <ReasonDialog
+          title="Decline the slot change"
+          description={`${otherName} keeps the current time. They are notified of your answer.`}
+          confirmLabel="Decline request"
+          loading={rejectChange.isPending}
+          error={rejectChange.error?.message}
+          onConfirm={(reason) => rejectChange.mutate({ requestId: openRequest.id, reason }, { onSuccess: finish('Request declined. The session stays at its current time.') })}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'review' && (
         <ReviewDialog
