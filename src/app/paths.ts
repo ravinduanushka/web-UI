@@ -43,6 +43,10 @@ export const paths = {
     home: '/admin',
     verification: '/admin/verification',
     users: '/admin/users',
+    user: (id: string) => `/admin/users/${id}`,
+    sessions: '/admin/sessions',
+    payments: '/admin/payments',
+    activity: '/admin/activity',
     reports: '/admin/reports',
   },
 } as const;

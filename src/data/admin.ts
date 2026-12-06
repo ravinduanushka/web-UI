@@ -63,14 +63,18 @@ const toReport = (r: ReportResponse): Report => ({
   resolutionNote: r.resolution,
 });
 
+// lastLoginAt is not sent by the api yet, see docs/API_HANDOFF.md
+type ManagedUserResponse = UserResponse & { lastLoginAt?: string | null };
+
 // a deactivated account cannot sign in either, so it is shown as suspended
-const toManagedUser = (u: UserResponse): ManagedUser => ({
+export const toManagedUser = (u: ManagedUserResponse): ManagedUser => ({
   id: u.id,
   name: `${u.firstName} ${u.lastName}`.trim(),
   email: u.email,
   role: u.role,
   status: (u.accountStatus === 'ACTIVE' ? 'ACTIVE' : 'SUSPENDED') satisfies AccountStatus,
   joinedAt: u.createdAt.slice(0, 10),
+  lastLoginAt: u.lastLoginAt ?? null,
 });
 
 export const adminApi = {
@@ -99,7 +103,7 @@ export const adminApi = {
 
   // admins manage students and mentors, not each other
   users: () =>
-    listAll<UserResponse>('/api/users').then((list) => list.filter((u) => u.role !== 'ADMIN').map(toManagedUser)),
+    listAll<ManagedUserResponse>('/api/users').then((list) => list.filter((u) => u.role !== 'ADMIN').map(toManagedUser)),
 
   setUserSuspended: ({ userId, suspended }: { userId: string; suspended: boolean }) =>
     api<unknown>(`/api/users/${userId}/status`, { method: 'PUT', body: { accountStatus: suspended ? 'SUSPENDED' : 'ACTIVE' } }),
@@ -110,16 +114,20 @@ export const useMentorApplications = () => useQuery({ queryKey: keys.application
 export const useReports = () => useQuery({ queryKey: keys.reports, queryFn: adminApi.reports });
 export const useManagedUsers = () => useQuery({ queryKey: keys.users, queryFn: adminApi.users });
 
-// stats count users and mentors, so every admin change refreshes them too
-function useAdminMutation<T, R>(mutationFn: (input: T) => Promise<R>, key: readonly unknown[]) {
+// stats and analytics count users and mentors, so every admin change refreshes them too
+function useAdminMutation<T, R>(mutationFn: (input: T) => Promise<R>, extraKeys: readonly (readonly unknown[])[]) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: () =>
-      Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: keys.adminStats })]),
+      Promise.all([
+        ...extraKeys.map((queryKey) => client.invalidateQueries({ queryKey })),
+        client.invalidateQueries({ queryKey: keys.adminStats }),
+        client.invalidateQueries({ queryKey: ['admin', 'analytics'] }),
+      ]),
   });
 }
 
-export const useDecideApplication = () => useAdminMutation(adminApi.decide, keys.applications);
-export const useDecideReport = () => useAdminMutation(adminApi.decideReport, keys.reports);
-export const useSetUserSuspended = () => useAdminMutation(adminApi.setUserSuspended, keys.users);
+export const useDecideApplication = () => useAdminMutation(adminApi.decide, [keys.applications]);
+export const useDecideReport = () => useAdminMutation(adminApi.decideReport, [keys.reports]);
+export const useSetUserSuspended = () => useAdminMutation(adminApi.setUserSuspended, [keys.users, ['admin', 'user']]);
