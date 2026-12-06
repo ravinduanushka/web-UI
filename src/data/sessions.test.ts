@@ -64,6 +64,15 @@ describe('sessionsApi changes', () => {
     expect(fetchMock.mock.calls[1][1].body).toBeUndefined();
   });
 
+  it('reschedules a booking to the selected slot', async () => {
+    const fetchMock = respondWith(booking({ status: 'CONFIRMED', scheduledStart: '2026-12-03T04:30:00.000Z' }));
+    const moved = await sessionsApi.reschedule({ sessionId: 'b1', slotId: 'slot-2' });
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/bookings/b1/reschedule');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ slotId: 'slot-2' });
+    expect(moved).toMatchObject({ id: 'b1', startsAt: '2026-12-03T04:30:00.000Z', status: 'CONFIRMED' });
+  });
+
   it('starts the session through the session endpoint', async () => {
     const fetchMock = respondWith({});
     await sessionsApi.start('b1');

@@ -30,7 +30,7 @@ interface TabDef {
   empty: string;
 }
 
-// students follow their requests among upcoming sessions, mentors answer them in their own tab
+// booking requests are shown to mentors, while students track their upcoming sessions
 const TABS: Record<ViewerRole, TabDef[]> = {
   STUDENT: [
     { key: 'upcoming', label: 'Upcoming', statuses: ['PENDING', 'CONFIRMED'], order: 'asc', empty: 'Sessions you book with mentors appear here.' },
@@ -178,7 +178,7 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
           session={changing}
           onClose={() => setChanging(null)}
           onDone={() => {
-            setNotice(`Request sent. ${changing.mentorName} will pick a new time, and your session stays as it is until then.`);
+            setNotice('Session time changed.');
             setChanging(null);
           }}
         />
