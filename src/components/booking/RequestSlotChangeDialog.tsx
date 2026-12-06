@@ -34,7 +34,7 @@ export function RequestSlotChangeDialog({ session, slots, saving, saveError, onC
     <Dialog
       open
       onClose={onClose}
-      title="Request a slot change"
+      title="Change time slot"
       description={`With ${session.mentorName} · currently ${formatSessionTime(session.startsAt, session.endsAt)}`}
       className="max-w-xl"
       footer={

@@ -20,13 +20,13 @@ describe('SessionActions slot changes', () => {
     const h = handlers();
     render(<SessionActions session={session} viewerRole="STUDENT" now={now} {...h} />);
     expect(screen.queryByRole('button', { name: /change the time|move session/i })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /request slot change/i }));
+    fireEvent.click(screen.getByRole('button', { name: /change time slot/i }));
     expect(h.onRequestChange).toHaveBeenCalledOnce();
   });
 
   it('keeps the current time clear while a request waits', () => {
     render(<SessionActions session={session} viewerRole="STUDENT" changeRequest={change} now={now} {...handlers()} />);
-    expect(screen.queryByRole('button', { name: /request slot change/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /change time slot/i })).toBeNull();
     expect(screen.getByText(/stays at its current time/i)).toBeTruthy();
   });
 
@@ -45,8 +45,11 @@ describe('SessionActions slot changes', () => {
     expect(h.onDeclineChange).toHaveBeenCalledOnce();
   });
 
-  it('does not offer a request for a pending booking or inside the change window', () => {
-    render(<SessionActions session={{ ...session, status: 'PENDING' }} viewerRole="STUDENT" now={now} {...handlers()} />);
-    expect(screen.queryByRole('button', { name: /request slot change/i })).toBeNull();
+  it('offers the change while the booking waits for the mentor, but not inside the change window', () => {
+    const { unmount } = render(<SessionActions session={{ ...session, status: 'PENDING' }} viewerRole="STUDENT" now={now} {...handlers()} />);
+    expect(screen.getByRole('button', { name: /change time slot/i })).toBeTruthy();
+    unmount();
+    render(<SessionActions session={{ ...session, startsAt: '2026-11-01T12:00:00Z', endsAt: '2026-11-01T13:00:00Z' }} viewerRole="STUDENT" now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: /change time slot/i })).toBeNull();
   });
 });
