@@ -238,6 +238,7 @@ export default function MentorProfilePage({ backPath }: MentorProfilePageProps) 
                       blocked={bookingBlocked(user?.role, logIn)}
                       sessionsHref={user?.role === 'STUDENT' ? paths.student.sessions : undefined}
                       invitedSlotId={invitedSlotId}
+                      onSlotTaken={() => void slots.refetch()}
                     />
                   )}
                 </AsyncContent>

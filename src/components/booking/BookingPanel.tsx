@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { FormField } from '@/components/common/FormField';
 import { useDisclosure } from '@/hooks/useDisclosure';
+import { isApiError } from '@/data/http';
 import { BOOKING_TOPIC_MAX_LENGTH, CANCELLATION_WINDOW_HOURS, MENTOR_RESPONSE_HOURS } from '@/config/constants';
 import { formatPrice, formatSessionTime, sessionLengthLabel } from '@/lib/format';
 import { SlotPicker } from './SlotPicker';
@@ -25,19 +26,37 @@ interface BookingPanelProps {
   sessionsHref?: string;
   // the time a mentor invited the student to, chosen up front
   invitedSlotId?: string | null;
+  // called when the server says the chosen time was taken, so the slots can be reloaded
+  onSlotTaken?: () => void;
   now?: Date;
 }
 
+const SLOT_TAKEN_MESSAGE = 'This time slot has already been booked.';
+
 // day, then time, then review with a topic, then confirm, then result
-export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked, sessionsHref, invitedSlotId, now }: BookingPanelProps) {
+export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked, sessionsHref, invitedSlotId, onSlotTaken, now }: BookingPanelProps) {
   const invited = invitedSlotId ? slots.find((s) => s.id === invitedSlotId && s.status === 'AVAILABLE') ?? null : null;
   const [selected, setSelected] = useState<Slot | null>(invited);
   const [topic, setTopic] = useState('');
-  const [status, setStatus] = useState<'idle' | 'sending' | 'paying' | 'sent' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'paying' | 'sent' | 'failed' | 'taken'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
   const review = useDisclosure();
   // a paid session is booked by paying, which confirms it without the mentor accepting
   const paid = !!onPayWithPayhere && mentor.hourlyRate > 0;
+
+  // a 409 means another student took the time first
+  function handleFailure(error: unknown) {
+    if (isApiError(error, 409)) {
+      setFailure(error.message || SLOT_TAKEN_MESSAGE);
+      setStatus('taken');
+      setSelected(null);
+      review.close();
+      onSlotTaken?.();
+      return;
+    }
+    setFailure(error instanceof Error ? error.message : null);
+    setStatus('failed');
+  }
 
   async function confirm() {
     if (!selected) return;
@@ -49,8 +68,7 @@ export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked,
       setTopic('');
       review.close();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : null);
-      setStatus('failed');
+      handleFailure(error);
     }
   }
 
@@ -61,8 +79,7 @@ export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked,
     try {
       await onPayWithPayhere(selected, topic);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : null);
-      setStatus('failed');
+      handleFailure(error);
     }
   }
 
@@ -85,6 +102,12 @@ export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked,
             {invited
               ? `${mentor.name} invited you to the time selected below. Review it and ${paid ? 'pay to confirm it' : 'send the request'}.`
               : `The time ${mentor.name} invited you to is no longer free. Pick another time or message ${mentor.name}.`}
+          </p>
+        )}
+
+        {status === 'taken' && (
+          <p role="alert" className="mb-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">
+            {failure || SLOT_TAKEN_MESSAGE} Please pick another time.
           </p>
         )}
 
