@@ -133,6 +133,8 @@ interface AdminUserResponse {
     ratingAvg: number;
     ratingCount: number;
     verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    // not sent by the api yet, see docs/API_HANDOFF.md
+    meetingUrl?: string | null;
   } | null;
   stats: { bookings: number; completedSessions: number; cancelledBookings: number; noShows: number; amountCents: number };
 }
@@ -250,6 +252,7 @@ export const toUserDetail = (u: AdminUserResponse): AdminUserDetail => ({
     rating: u.mentor.ratingAvg,
     ratingCount: u.mentor.ratingCount,
     verificationStatus: u.mentor.verificationStatus,
+    meetingUrl: u.mentor.meetingUrl ?? null,
   },
   stats: {
     bookings: u.stats.bookings,

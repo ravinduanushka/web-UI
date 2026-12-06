@@ -10,7 +10,6 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { AsyncContent } from '@/components/common/AsyncContent';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { MeetingCard } from '@/components/booking/MeetingCard';
-import { MeetingLinkDialog } from '@/components/booking/MeetingLinkDialog';
 import { PaymentResultBanner } from '@/components/booking/PaymentResultBanner';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { ChangeTimeSlotDialog } from '@/components/booking/ChangeTimeSlotDialog';
@@ -31,12 +30,11 @@ import {
   useReviewSession,
   useSessionDetails,
   useSessionLoadCount,
-  useUpdateMeetingLink,
 } from '@/data/sessions';
-import { PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
+import { MEETING_LINK_REVEAL_MINUTES, PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
 import { isFeatureOn } from '@/config/features';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
-import { formatPrice, formatSessionTime } from '@/lib/format';
+import { durationLabel, formatPrice, formatSessionTime } from '@/lib/format';
 import { PAYMENT_RETURN_PARAM, paymentReturnUrl, submitPayhereCheckout } from '@/lib/payhere';
 import { paths } from '@/app/paths';
 
@@ -182,7 +180,7 @@ function PaymentAndRefundCard({ session }: { session: Session }) {
   );
 }
 
-type OpenDialog = 'cancel' | 'decline' | 'reschedule' | 'review' | 'link' | null;
+type OpenDialog = 'cancel' | 'decline' | 'reschedule' | 'review' | null;
 
 interface PaymentReturn {
   checking: boolean;
@@ -196,7 +194,6 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
   const respond = useRespondToRequest();
   const complete = useCompleteSession();
   const review = useReviewSession();
-  const updateLink = useUpdateMeetingLink();
   const startConversation = useStartConversation();
   const meeting = useMeetingJoin();
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -206,7 +203,7 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
   const error = respond.error ?? complete.error ?? startConversation.error;
 
   function open(next: OpenDialog) {
-    [cancel, respond, review, updateLink].forEach((m) => m.reset());
+    [cancel, respond, review].forEach((m) => m.reset());
     setNotice(null);
     setDialog(next);
   }
@@ -257,8 +254,9 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
               session={session}
               now={meeting.now}
               isParticipant={meeting.isParticipant(session)}
+              isMentor={meeting.isMentor(session)}
+              linkSettingsPath={isFeatureOn('mentorMeetingLink') ? paths.mentorArea.meetingLink : undefined}
               onJoin={() => meeting.onJoin(session)}
-              onEditLink={isFeatureOn('meetingLinkEdit') ? () => open('link') : undefined}
             />
           ) : (
             <Skeleton className="h-36" />
@@ -272,7 +270,7 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
           accepting={respond.isPending}
           completing={complete.isPending}
           messaging={startConversation.isPending}
-          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and the Google Meet link appears below once it is created.`) })}
+          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and gets your meeting link ${durationLabel(MEETING_LINK_REVEAL_MINUTES)} before the start.`) })}
           onDecline={() => open('decline')}
           onCancel={() => open('cancel')}
           onReschedule={() => open('reschedule')}
@@ -314,15 +312,6 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
           saveError={review.error?.message}
           onClose={() => setDialog(null)}
           onSubmit={(input) => review.mutate({ sessionId: session.id, ...input }, { onSuccess: finish(`Thanks, your review of ${session.mentorName} is now on their profile.`) })}
-        />
-      )}
-      {dialog === 'link' && session.meetingUrl && (
-        <MeetingLinkDialog
-          current={session.meetingUrl}
-          saving={updateLink.isPending}
-          saveError={updateLink.error?.message}
-          onClose={() => setDialog(null)}
-          onSave={(meetingUrl) => updateLink.mutate({ sessionId: session.id, meetingUrl }, { onSuccess: finish(`Meeting link updated. ${otherName} has been notified.`) })}
         />
       )}
     </div>

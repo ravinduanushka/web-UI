@@ -2,9 +2,9 @@ import { differenceInMinutes, parseISO } from 'date-fns';
 import type { MentoredStudent, Session, SessionTaskInput, SessionViewer } from '@/types';
 import {
   CANCELLATION_WINDOW_HOURS,
-  JOIN_EARLY_MINUTES,
   MEETING_LINK_POLL_MS,
-  MEETING_URL_ORIGINS,
+  MEETING_LINK_REVEAL_MINUTES,
+  MEETING_URL_MAX_LENGTH,
   PAYMENT_CONFIRM_MAX_CHECKS,
   PAYMENT_CONFIRM_POLL_MS,
   REVIEW_MAX_LENGTH,
@@ -21,26 +21,44 @@ export const isUpcoming = (s: Session) => s.status === 'PENDING' || s.status ===
 
 export const hasStarted = (s: Session, now: Date = new Date()) => parseISO(s.startsAt) <= now;
 
-// a meeting room path is required, the bare host is not a meeting
+export const hasEnded = (s: Session, now: Date = new Date()) => parseISO(s.endsAt) < now;
+
+// mentors use any meeting service, so only https is required; that also rules out javascript: links
 export function isJoinableMeetingUrl(value: string | null | undefined): value is string {
   if (!value) return false;
   try {
     const url = new URL(value.trim());
-    return MEETING_URL_ORIGINS.includes(url.origin) && url.pathname.length > 1;
+    return url.protocol === 'https:' && url.hostname.includes('.') && !url.username && !url.password;
   } catch {
     return false;
   }
 }
 
-export type JoinState = 'open' | 'early' | 'ended' | 'preparing' | 'invalid' | 'unavailable';
+// empty clears the link
+export function meetingUrlError(value: string): string | null {
+  const url = value.trim();
+  if (!url) return null;
+  if (url.length > MEETING_URL_MAX_LENGTH) return `Keep the link under ${MEETING_URL_MAX_LENGTH} characters.`;
+  if (!isJoinableMeetingUrl(url)) return 'Enter the full link starting with https://, e.g. https://meet.google.com/abc-defg-hij';
+  return null;
+}
 
-// both sides use the same link, which opens a little before the start and closes at the end
+// students get the link from this point, so a change after it needs to reach them straight away
+export const isLinkRevealed = (s: Session, now: Date = new Date()) =>
+  parseISO(s.startsAt).getTime() - now.getTime() <= MEETING_LINK_REVEAL_MINUTES * 60_000;
+
+export const isInLinkWindow = (s: Session, now: Date = new Date()) =>
+  s.status === 'CONFIRMED' && isLinkRevealed(s, now) && !hasEnded(s, now);
+
+export type JoinState = 'open' | 'early' | 'ended' | 'missing' | 'invalid' | 'unavailable';
+
+// the time decides first: before the reveal a student has no link yet, and that is expected
 export function joinState(s: Session, now: Date = new Date()): JoinState {
   if (s.status !== 'CONFIRMED') return 'unavailable';
-  if (parseISO(s.endsAt) < now) return 'ended';
-  if (!s.meetingUrl) return 'preparing';
-  if (!isJoinableMeetingUrl(s.meetingUrl)) return 'invalid';
-  return differenceInMinutes(parseISO(s.startsAt), now) > JOIN_EARLY_MINUTES ? 'early' : 'open';
+  if (hasEnded(s, now)) return 'ended';
+  if (!isLinkRevealed(s, now)) return 'early';
+  if (!s.meetingUrl) return 'missing';
+  return isJoinableMeetingUrl(s.meetingUrl) ? 'open' : 'invalid';
 }
 
 // a paid booking is confirmed by its payment, the mentor never has to accept it
@@ -48,11 +66,16 @@ export const isPaidSession = (s: Session) => s.price > 0;
 export const awaitsPayment = (s: Session) => s.status === 'PENDING' && isPaidSession(s);
 export const needsMentorAnswer = (s: Session) => s.status === 'PENDING' && !isPaidSession(s);
 
+export const awaitsMeetingLink = (s: Session, now: Date = new Date()) => s.status === 'CONFIRMED' && !s.meetingUrl && !hasEnded(s, now);
+
 // after a PayHere return the booking flips to confirmed once the api hears from PayHere; give up after a while
-export function sessionPollInterval(s: Session, { awaitingPayment, checks }: { awaitingPayment: boolean; checks: number }): number | false {
+export function sessionPollInterval(
+  s: Session,
+  { awaitingPayment, checks }: { awaitingPayment: boolean; checks: number },
+  now: Date = new Date(),
+): number | false {
   if (awaitingPayment && awaitsPayment(s)) return checks < PAYMENT_CONFIRM_MAX_CHECKS ? PAYMENT_CONFIRM_POLL_MS : false;
-  if (s.status === 'CONFIRMED' && !s.meetingUrl) return MEETING_LINK_POLL_MS;
-  return false;
+  return awaitsMeetingLink(s, now) ? MEETING_LINK_POLL_MS : false;
 }
 
 // bookings hold the mentor's profile id, not their account id

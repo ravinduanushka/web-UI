@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { CalendarDays, Flag, History, LayoutDashboard, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Flag, History, LayoutDashboard, MessagesSquare, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { isFeatureOn } from '@/config/features';
 import type { AreaRoute, RoleArea } from './types';
@@ -12,6 +12,7 @@ const AdminSessionsPage = lazy(() => import('@/pages/admin/AdminSessionsPage'));
 const AdminPaymentsPage = lazy(() => import('@/pages/admin/AdminPaymentsPage'));
 const ActivityPage = lazy(() => import('@/pages/admin/ActivityPage'));
 const ReportsPage = lazy(() => import('@/pages/admin/ReportsPage'));
+const AdminMessagesPage = lazy(() => import('@/pages/admin/AdminMessagesPage'));
 
 // waits for the admin insight api, see config/features.ts
 const insights = isFeatureOn('adminConsole');
@@ -34,6 +35,7 @@ export const adminArea: RoleArea = {
     ...sessions,
     { path: paths.admin.payments, element: <AdminPaymentsPage />, nav: { label: 'Payments', icon: Wallet } },
     ...activity,
+    { path: paths.admin.messages, element: <AdminMessagesPage />, nav: { label: 'Messages', icon: MessagesSquare } },
     { path: paths.admin.verification, element: <MentorVerificationPage />, nav: { label: 'Mentor verification', icon: ShieldCheck } },
     { path: paths.admin.reports, element: <ReportsPage />, nav: { label: 'Reports', icon: Flag } },
   ],
