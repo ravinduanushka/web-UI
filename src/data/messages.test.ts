@@ -54,4 +54,19 @@ describe('messagesApi', () => {
     const contacts = await messagesApi.contacts('MENTOR', 'kas');
     expect(contacts).toEqual([expect.objectContaining({ id: 's1', name: 'Kasun Fernando', role: 'STUDENT' })]);
   });
+
+  it('lets students message only mentors of confirmed or completed sessions', async () => {
+    const booking = { studentId: 's1', studentName: 'Kasun', meetingUrl: null, reviewed: false,
+      scheduledStart: '2026-12-01T04:30:00Z', scheduledEnd: '2026-12-01T05:30:00Z', topic: null, priceCents: 0 };
+    respondInOrder(page([
+      { ...booking, id: 'b1', mentorId: 'm1', mentorName: 'Nimal Silva', status: 'CONFIRMED' },
+      { ...booking, id: 'b2', mentorId: 'm1', mentorName: 'Nimal Silva', status: 'COMPLETED' },
+      { ...booking, id: 'b3', mentorId: 'm2', mentorName: 'Ama Perera', status: 'COMPLETED' },
+      { ...booking, id: 'b4', mentorId: 'm3', mentorName: 'Saman Pending', status: 'PENDING' },
+      { ...booking, id: 'b5', mentorId: 'm4', mentorName: 'Ruwan Cancelled', status: 'CANCELLED' },
+    ]));
+    const contacts = await messagesApi.contacts('STUDENT', 'a');
+    expect(contacts.map((c) => c.mentorId)).toEqual(['m1', 'm2']);
+    expect(contacts[0]).toMatchObject({ id: 'm1', name: 'Nimal Silva', role: 'MENTOR' });
+  });
 });
