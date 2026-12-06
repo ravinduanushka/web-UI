@@ -41,7 +41,7 @@ export function SessionActions(props: SessionActionsProps) {
   const other = student ? 'mentor' : 'student';
   const pending = session.status === 'PENDING';
   const confirmed = session.status === 'CONFIRMED';
-  const movable = confirmed && canReschedule(session, now);
+  const movable = (pending || confirmed) && canReschedule(session, now);
   const cancellable = canCancel(session, now);
 
   return (
@@ -102,7 +102,7 @@ export function SessionActions(props: SessionActionsProps) {
               </p>
             )}
             {movable && student && !changeRequest && (
-              <Button variant="secondary" className="w-full" onClick={props.onRequestChange}><CalendarClock /> Request slot change</Button>
+              <Button variant="secondary" className="w-full" onClick={props.onRequestChange}><CalendarClock /> Change time slot</Button>
             )}
             {confirmed && !canReschedule(session, now) && (
               <Hint>{`Times can change up to ${CANCELLATION_WINDOW_HOURS} hours before the start.`}</Hint>
