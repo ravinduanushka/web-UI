@@ -67,16 +67,12 @@ export default function MentorStudentsPage() {
 
   return (
     <div>
-<<<<<<< HEAD
       <PageHeader eyebrow="Your mentees" title="Students" description="Students you have mentored or have sessions booked with" />
-=======
-      <PageHeader title="Students" description="Students you have mentored or have sessions booked with" />
       {notice && (
         <p role="status" className="mb-4 flex items-start gap-2 rounded-xl bg-success-soft p-3 text-sm text-success">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> {notice}
         </p>
       )}
->>>>>>> a6fd4cbafd1e79d789bf56b911610c64c8415f3d
 
       <AsyncContent query={sessions} loading={<ListSkeleton rows={3} rowClassName="h-16" />}>
         {(list) => {
