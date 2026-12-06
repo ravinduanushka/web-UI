@@ -1,6 +1,6 @@
 // features built ahead of their backend endpoints, see docs/API_HANDOFF.md "Waiting on the backend"
 // turn them on locally with VITE_FEATURES=mentorships,sessionTasks in .env.local
-export const FEATURE_NAMES = ['mentorships', 'sessionTasks', 'meetingLinkEdit', 'adminConsole'] as const;
+export const FEATURE_NAMES = ['mentorships', 'sessionTasks', 'mentorMeetingLink', 'adminConsole'] as const;
 
 export type Feature = (typeof FEATURE_NAMES)[number];
 

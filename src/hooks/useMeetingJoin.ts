@@ -19,6 +19,7 @@ export function useMeetingJoin() {
     // a mentor is matched by profile id, so participation is unknown until it loads
     ready: !isMentor || !mentorProfile.isPending,
     isParticipant: (s: Session) => canJoin(s, viewer),
+    isMentor: (s: Session) => isSessionMentor(s, viewer),
     canJoinNow: (s: Session) => canJoin(s, viewer) && joinState(s, now) === 'open',
     // the link opens regardless, a refused start (already started) changes nothing for the people in the call
     onJoin: (s: Session) => {

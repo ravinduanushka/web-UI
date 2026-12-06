@@ -25,10 +25,10 @@ export const toCents = (amount: number) => Math.round(amount * 100);
 export const roundRating = (rating: number) => Math.round(rating * 10) / 10;
 
 // output example "1 hour" or "45 minutes"
-export const sessionLengthLabel = () =>
-  SESSION_LENGTH_MINUTES % 60 === 0
-    ? `${SESSION_LENGTH_MINUTES / 60} hour${SESSION_LENGTH_MINUTES === 60 ? '' : 's'}`
-    : `${SESSION_LENGTH_MINUTES} minutes`;
+export const durationLabel = (minutes: number) =>
+  minutes % 60 === 0 ? `${minutes / 60} hour${minutes === 60 ? '' : 's'}` : `${minutes} minutes`;
+
+export const sessionLengthLabel = () => durationLabel(SESSION_LENGTH_MINUTES);
 
 // "Nimal Silva" becomes "NS"
 export const initials = (name: string) =>

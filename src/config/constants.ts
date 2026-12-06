@@ -10,8 +10,9 @@ export const SESSION_LENGTH_MINUTES = 60;
 export const MAX_SLOT_REPEAT_WEEKS = 8;
 export const MAX_SLOTS_PER_SAVE = 40;
 
-// matches the api, which lets a session start this many minutes early
-export const JOIN_EARLY_MINUTES = 15;
+// matches the api: students get the mentor's link this many minutes before the start, and join opens then
+export const MEETING_LINK_REVEAL_MINUTES = 60;
+export const MEETING_URL_MAX_LENGTH = 500;
 
 // matches the api, a request not answered by then is released
 export const MENTOR_RESPONSE_HOURS = 24;
@@ -68,13 +69,10 @@ export const NOTIFICATION_PAGE_SIZE = 20;
 export const NOTIFICATION_POLL_MS = 60_000;
 export const GOAL_TITLE_MAX_LENGTH = 100;
 
-// only these hosts are opened from Join, anything else could send people to an unknown site
-// jitsi stays until the backend creates google meet links, then remove it
-export const MEETING_URL_ORIGINS: readonly string[] = ['https://meet.google.com', 'https://meet.jit.si'];
 // keeps "Join opens soon" moving to "Join" without a reload
 export const NOW_TICK_MS = 30_000;
-// the backend creates the link after confirming, a session waiting for it checks back this often
-export const MEETING_LINK_POLL_MS = 15_000;
+// a confirmed session without a link checks back this often, the link appears at the reveal time or when the mentor adds it
+export const MEETING_LINK_POLL_MS = 60_000;
 // PayHere tells the api about a payment a few seconds after the student is sent back
 export const PAYMENT_CONFIRM_POLL_MS = 3_000;
 export const PAYMENT_CONFIRM_MAX_CHECKS = 20;

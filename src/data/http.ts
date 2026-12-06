@@ -97,7 +97,7 @@ async function send(path: string, { method = 'GET', body, query }: RequestOption
   }
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function authorizedFetch(path: string, options: RequestOptions) {
   let response = await send(path, options, await getToken());
 
   // access tokens expire after about an hour, so a refused request gets one retry with a fresh token
@@ -108,10 +108,18 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   if (!response.ok) throw await toError(response);
+  return response;
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await authorizedFetch(path, options);
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+// for protected files that a plain <img src> cannot load because it sends no token
+export const apiBlob = (path: string) => authorizedFetch(path, {}).then((r) => r.blob());
 
 // uploads go straight to storage with a short lived signed url, no token is sent
 export async function uploadToSignedUrl(uploadUrl: string, file: Blob) {

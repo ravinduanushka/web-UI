@@ -182,6 +182,31 @@ export interface AdminList<T> {
   total: number;
 }
 
+export interface AdminChatParticipant {
+  id: string;
+  name: string;
+  role: Role | null;
+  email: string | null;
+}
+
+// any conversation on the platform, read only for the admin
+export interface AdminConversation {
+  id: string;
+  participants: AdminChatParticipant[];
+  lastMessage: { text: string; sentAt: string } | null;
+  messageCount: number;
+  createdAt: string;
+}
+
+export interface AdminChatMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  attachmentKey: string | null;
+  sentAt: string;
+  readAt: string | null;
+}
+
 export interface AdminListFilters {
   range: AdminRange;
   status?: string;
@@ -219,6 +244,7 @@ export interface AdminUserDetail {
     rating: number;
     ratingCount: number;
     verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    meetingUrl: string | null;
   } | null;
   stats: {
     bookings: number;

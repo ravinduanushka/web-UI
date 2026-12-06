@@ -98,8 +98,8 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
         {meeting.canJoinNow(session) && (
           <JoinMeetingButton size="sm" url={session.meetingUrl} onJoin={() => meeting.onJoin(session)}>Join</JoinMeetingButton>
         )}
-        {meeting.isParticipant(session) && joinState(session, meeting.now) === 'preparing' && (
-          <span className="text-xs text-ink-secondary">Meeting link is being created</span>
+        {meeting.isParticipant(session) && joinState(session, meeting.now) === 'missing' && (
+          <span className="text-xs text-ink-secondary">No meeting link yet</span>
         )}
         {student && (session.status === 'PENDING' || session.status === 'CONFIRMED') && canReschedule(session) && (
           <Button size="sm" variant="secondary" onClick={() => { setNotice(null); setChanging(session); }}>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, CalendarX, ExternalLink, History, RotateCcw, Wallet } from 'lucide-react';
+import { ArrowLeft, Ban, CalendarX, ExternalLink, History, MessagesSquare, RotateCcw, Wallet } from 'lucide-react';
 import type { AdminUserDetail } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
@@ -20,6 +20,7 @@ import { useSetUserSuspended } from '@/data/admin';
 import { useAdminActivity, useAdminBookings, useAdminPayments, useAdminUser } from '@/data/adminInsights';
 import { ROLE_LABELS } from '@/config/options';
 import { formatDate, formatDateTime, formatPrice, roundRating } from '@/lib/format';
+import { isJoinableMeetingUrl } from '@/lib/sessions';
 import { accountStatusMeta } from '@/lib/status';
 import { paths } from '@/app/paths';
 
@@ -72,6 +73,17 @@ function ProfileTab({ user }: { user: AdminUserDetail }) {
             <Field label="Rating">
               {user.mentor.ratingCount > 0 ? `${roundRating(user.mentor.rating)} / 5 from ${user.mentor.ratingCount} reviews` : 'No reviews yet'}
             </Field>
+            <div className="sm:col-span-2">
+              <Field label="Meeting link">
+                {isJoinableMeetingUrl(user.mentor.meetingUrl) ? (
+                  <a href={user.mentor.meetingUrl} target="_blank" rel="noopener noreferrer" className="text-ink underline">
+                    {user.mentor.meetingUrl}
+                  </a>
+                ) : (
+                  user.mentor.meetingUrl
+                )}
+              </Field>
+            </div>
             <div className="sm:col-span-2">
               <Field label="About">{user.mentor.bio}</Field>
             </div>
@@ -194,6 +206,9 @@ export default function UserDetailPage() {
                         </Link>
                       </Button>
                     )}
+                    <Button asChild variant="secondary" size="sm">
+                      <Link to={paths.admin.userMessages(u.id)}><MessagesSquare /> Messages</Link>
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
                       {u.status === 'ACTIVE' ? <><Ban /> Suspend</> : <><RotateCcw /> Reactivate</>}
                     </Button>

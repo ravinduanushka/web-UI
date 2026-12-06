@@ -6,6 +6,7 @@ import { paths } from '@/app/paths';
 const TOPIC_BY_PREFIX: [string, NotificationTopic][] = [
   ['BOOKING_', 'session'],
   ['SESSION_', 'session'],
+  ['MEETING_', 'session'],
   ['MENTORSHIP_', 'mentorship'],
   ['VERIFICATION_', 'verification'],
   ['MESSAGE_', 'message'],

@@ -4,6 +4,7 @@ import { notificationHref, notificationTopic } from './notifications';
 describe('notifications', () => {
   it('reads the topic from the api type', () => {
     expect(notificationTopic('BOOKING_CONFIRMED')).toBe('session');
+    expect(notificationTopic('MEETING_LINK_CHANGED')).toBe('session');
     expect(notificationTopic('MENTORSHIP_REQUESTED')).toBe('mentorship');
     expect(notificationTopic('SOMETHING_NEW')).toBe('other');
   });

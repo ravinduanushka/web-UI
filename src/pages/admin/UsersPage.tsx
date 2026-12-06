@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { RotateCcw, SearchX, Ban, Users } from 'lucide-react';
+import { MessagesSquare, RotateCcw, SearchX, Ban, Users } from 'lucide-react';
 import type { AccountStatus, ManagedUser, Role } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -134,6 +134,9 @@ export default function UsersPage() {
                                 <Link to={paths.admin.user(u.id)}>View details</Link>
                               </Button>
                             )}
+                            <Button asChild size="sm" variant="ghost">
+                              <Link to={paths.admin.userMessages(u.id)}><MessagesSquare /> Messages</Link>
+                            </Button>
                             {u.status === 'ACTIVE' ? (
                               <Button size="sm" variant="secondary" onClick={() => setChanging(u)}><Ban /> Suspend</Button>
                             ) : (

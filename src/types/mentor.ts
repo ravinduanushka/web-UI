@@ -64,3 +64,9 @@ export interface MentorProfileUpdate extends ProfileExtras {
   hourlyRate: number;
   avatarUrl: string | null;
 }
+
+// the mentor's own link, used for all their sessions; private to the mentor, their students near the start and admins
+export interface MeetingLink {
+  url: string | null;
+  updatedAt: string | null;
+}
