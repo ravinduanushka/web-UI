@@ -10,12 +10,14 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PersonRow } from '@/components/common/PersonRow';
 import { RatingStars } from '@/components/common/RatingStars';
 import { StatCard } from '@/components/common/StatCard';
+import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
 import { SessionCard } from '@/components/booking/SessionCard';
 import { useSession } from '@/auth/session';
+import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { useGoals } from '@/data/goals';
 import { useMentors, useSavedMentors } from '@/data/mentors';
 import { useStudentSessions } from '@/data/sessions';
-import { isUpcoming, joinState, sortByStart } from '@/lib/sessions';
+import { isUpcoming, sortByStart } from '@/lib/sessions';
 import { firstName } from '@/lib/format';
 import { EMPTY_FILTERS } from '@/lib/mentorFilters';
 import { paths } from '@/app/paths';
@@ -27,6 +29,7 @@ export default function StudentDashboardPage() {
   const goals = useGoals();
   const mentors = useMentors(EMPTY_FILTERS);
   const saved = useSavedMentors();
+  const meeting = useMeetingJoin();
   const upcoming = sessions.data?.filter(isUpcoming) ?? [];
 
   return (
@@ -63,8 +66,8 @@ export default function StudentDashboardPage() {
                     detailsHref={paths.student.session(next.id)}
                     actions={
                       <>
-                        {joinState(next) === 'open' && next.meetingUrl && (
-                          <Button asChild size="sm"><a href={next.meetingUrl} target="_blank" rel="noreferrer">Join session</a></Button>
+                        {meeting.canJoinNow(next) && (
+                          <JoinMeetingButton size="sm" url={next.meetingUrl} onJoin={() => meeting.onJoin(next)}>Join session</JoinMeetingButton>
                         )}
                         <Button asChild size="sm" variant="secondary"><Link to={paths.student.session(next.id)}>View details</Link></Button>
                       </>

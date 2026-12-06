@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { AuthSetupNotice } from '@/components/auth/AuthSetupNotice';
 import { useSession } from '@/auth/session';
+import { missingAsgardeoSettings } from '@/config/env';
 import { paths } from '@/app/paths';
 
 // sign up hands off to asgardeo where people choose create account
@@ -11,6 +13,7 @@ export default function SignupPage() {
   const [searchParams] = useSearchParams();
   const isMentor = searchParams.get('role') === 'mentor';
   const [leaving, setLeaving] = useState(false);
+  const missingSettings = missingAsgardeoSettings();
 
   function handleSignUp() {
     setLeaving(true);
@@ -30,9 +33,12 @@ export default function SignupPage() {
         </p>
       </div>
 
+      <AuthSetupNotice missing={missingSettings} />
+
       <Button
         size="lg"
         loading={leaving}
+        disabled={missingSettings.length > 0}
         className="w-full font-semibold transition-all duration-300 ease-out hover:scale-[1.01]"
         onClick={handleSignUp}
       >

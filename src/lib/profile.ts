@@ -6,6 +6,7 @@ import {
   MAX_EXPERIENCE_YEARS,
   MAX_HEADLINE_LENGTH,
   MAX_PHOTO_BYTES,
+  MAX_SESSION_PRICE,
   PHOTO_TYPES,
   PROFILE_YEARS_AHEAD,
   PROFILE_YEARS_BACK,
@@ -245,5 +246,6 @@ export function validateMentorProfile(v: MentorProfileDraft) {
     errors.experienceYears = `Enter whole years from 0 to ${MAX_EXPERIENCE_YEARS}`;
   }
   if (!isWholeNumber(v.hourlyRate)) errors.hourlyRate = 'Enter a price in whole numbers, 0 for free sessions';
+  else if (Number(v.hourlyRate) > MAX_SESSION_PRICE) errors.hourlyRate = `Enter a price up to ${MAX_SESSION_PRICE.toLocaleString('en-LK')}`;
   return errors;
 }

@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@/types';
-import { CANCELLATION_WINDOW_HOURS, REVIEW_MIN_LENGTH } from '@/config/constants';
-import { canCancel, isInsideChangeWindow, joinState, mentoredStudents, validateReview, validateTask } from './sessions';
+import {
+  CANCELLATION_WINDOW_HOURS,
+  MEETING_LINK_POLL_MS,
+  PAYMENT_CONFIRM_MAX_CHECKS,
+  PAYMENT_CONFIRM_POLL_MS,
+  REVIEW_MIN_LENGTH,
+} from '@/config/constants';
+import {
+  awaitsPayment,
+  canCancel,
+  canJoin,
+  isInsideChangeWindow,
+  isJoinableMeetingUrl,
+  isSessionMentor,
+  joinState,
+  mentoredStudents,
+  needsMentorAnswer,
+  nextSessionWith,
+  sessionPollInterval,
+  validateReview,
+  validateTask,
+} from './sessions';
 
 const now = new Date('2026-11-01T09:00:00Z');
 const hoursFromNow = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
@@ -61,8 +81,8 @@ describe('mentoredStudents', () => {
 });
 
 describe('session actions', () => {
-  const session = (status: Session['status'], startHours: number, meetingUrl: string | null = 'https://meet.jit.si/x'): Session => ({
-    id: 'b1', mentorName: 'Nimal', studentName: 'Kasun', topic: 'CV review', price: 2500, meetingUrl, status,
+  const session = (status: Session['status'], startHours: number, meetingUrl: string | null = 'https://meet.google.com/abc-defg-hij'): Session => ({
+    id: 'b1', mentorId: 'mp1', studentId: 'u-student', mentorName: 'Nimal', studentName: 'Kasun', topic: 'CV review', price: 2500, meetingUrl, status,
     startsAt: hoursFromNow(startHours), endsAt: hoursFromNow(startHours + 1),
   });
 
@@ -72,7 +92,39 @@ describe('session actions', () => {
     expect(joinState(session('CONFIRMED', -0.5), now)).toBe('open');
     expect(joinState(session('CONFIRMED', -2), now)).toBe('ended');
     expect(joinState(session('PENDING', 0.2), now)).toBe('unavailable');
-    expect(joinState(session('CONFIRMED', 0.2, null), now)).toBe('unavailable');
+    expect(joinState(session('CANCELLED', 0.2), now)).toBe('unavailable');
+    expect(joinState(session('COMPLETED', -2), now)).toBe('unavailable');
+  });
+
+  it('says the link is being created while a confirmed session has none', () => {
+    expect(joinState(session('CONFIRMED', 0.2, null), now)).toBe('preparing');
+    expect(joinState(session('CONFIRMED', 5, null), now)).toBe('preparing');
+    expect(joinState(session('CONFIRMED', -2, null), now)).toBe('ended');
+  });
+
+  it('only treats links on an allowed meeting host as joinable', () => {
+    expect(joinState(session('CONFIRMED', 0.2, 'https://meet.jit.si/mentorconnect-1'), now)).toBe('open');
+    expect(joinState(session('CONFIRMED', 0.2, 'https://meet.google.com.evil.example/abc'), now)).toBe('invalid');
+    expect(joinState(session('CONFIRMED', 0.2, 'https://zoom.us/j/123'), now)).toBe('invalid');
+    expect(joinState(session('CONFIRMED', 0.2, 'not a link'), now)).toBe('invalid');
+    expect(joinState(session('CONFIRMED', 0.2, 'http://meet.google.com/abc-defg-hij'), now)).toBe('invalid');
+  });
+
+  it('only lets the mentor and the student of the booking join', () => {
+    const s = session('CONFIRMED', 0.2);
+    expect(canJoin(s, { userId: 'u-student' })).toBe(true);
+    expect(canJoin(s, { userId: 'u-mentor', mentorId: 'mp1' })).toBe(true);
+    expect(canJoin(s, { userId: 'u-other' })).toBe(false);
+    expect(canJoin(s, { userId: 'u-other-mentor', mentorId: 'mp2' })).toBe(false);
+    expect(canJoin(s, null)).toBe(false);
+    // older records without ids never match an empty id
+    expect(canJoin({ ...s, studentId: undefined, mentorId: undefined }, { userId: '', mentorId: null })).toBe(false);
+  });
+
+  it('tells the session mentor apart from the student', () => {
+    const s = session('CONFIRMED', 0.2);
+    expect(isSessionMentor(s, { userId: 'u-mentor', mentorId: 'mp1' })).toBe(true);
+    expect(isSessionMentor(s, { userId: 'u-student' })).toBe(false);
   });
 
   it('lets a pending request be withdrawn freely but guards a confirmed session', () => {
@@ -85,5 +137,73 @@ describe('session actions', () => {
   it('validates task titles', () => {
     expect(validateTask({ title: ' ', details: '' })).toEqual({ title: 'Give it a short title.' });
     expect(validateTask({ title: 'Read chapter 3', details: '' })).toEqual({});
+  });
+});
+
+describe('isJoinableMeetingUrl', () => {
+  it('accepts a Google Meet room', () => {
+    expect(isJoinableMeetingUrl('https://meet.google.com/abc-defg-hij')).toBe(true);
+    expect(isJoinableMeetingUrl('  https://meet.google.com/abc-defg-hij  ')).toBe(true);
+  });
+
+  it('rejects other hosts, look alikes, the bare host and empty values', () => {
+    expect(isJoinableMeetingUrl('https://zoom.us/j/1')).toBe(false);
+    expect(isJoinableMeetingUrl('https://meet.google.com.evil.example/abc')).toBe(false);
+    expect(isJoinableMeetingUrl('https://meet.google.com/')).toBe(false);
+    expect(isJoinableMeetingUrl('javascript:alert(1)')).toBe(false);
+    expect(isJoinableMeetingUrl(null)).toBe(false);
+    expect(isJoinableMeetingUrl('')).toBe(false);
+  });
+});
+
+describe('nextSessionWith', () => {
+  const base: Session = {
+    id: 'x', studentId: 's1', mentorName: 'Nimal', studentName: 'Kasun', topic: 'Topic', price: 0, meetingUrl: null,
+    status: 'CONFIRMED', startsAt: '2026-11-05T10:00:00Z', endsAt: '2026-11-05T11:00:00Z',
+  };
+
+  it('puts a waiting request before an earlier confirmed session', () => {
+    const list: Session[] = [
+      { ...base, id: 'confirmed' },
+      { ...base, id: 'request', status: 'PENDING', startsAt: '2026-11-09T10:00:00Z', endsAt: '2026-11-09T11:00:00Z' },
+      { ...base, id: 'other', studentId: 's2', status: 'PENDING' },
+    ];
+    expect(nextSessionWith('s1', list)?.id).toBe('request');
+  });
+
+  it('falls back to the earliest upcoming session and skips finished ones', () => {
+    const list: Session[] = [
+      { ...base, id: 'later', startsAt: '2026-11-09T10:00:00Z' },
+      { ...base, id: 'sooner' },
+      { ...base, id: 'done', status: 'COMPLETED', startsAt: '2026-10-01T10:00:00Z' },
+    ];
+    expect(nextSessionWith('s1', list)?.id).toBe('sooner');
+    expect(nextSessionWith('s3', list)).toBeUndefined();
+  });
+});
+
+describe('paid sessions', () => {
+  const base: Session = {
+    id: 'b1', mentorName: 'Nimal', studentName: 'Kasun', topic: 'CV review', price: 2500, meetingUrl: null,
+    status: 'PENDING', startsAt: '2026-11-05T10:00:00Z', endsAt: '2026-11-05T11:00:00Z',
+  };
+
+  it('never asks the mentor to accept a paid booking', () => {
+    expect(awaitsPayment(base)).toBe(true);
+    expect(needsMentorAnswer(base)).toBe(false);
+    expect(needsMentorAnswer({ ...base, price: 0 })).toBe(true);
+    expect(awaitsPayment({ ...base, status: 'CONFIRMED' })).toBe(false);
+  });
+
+  it('checks back after a PayHere return until confirmed, then stops', () => {
+    expect(sessionPollInterval(base, { awaitingPayment: true, checks: 1 })).toBe(PAYMENT_CONFIRM_POLL_MS);
+    expect(sessionPollInterval(base, { awaitingPayment: true, checks: PAYMENT_CONFIRM_MAX_CHECKS })).toBe(false);
+    expect(sessionPollInterval(base, { awaitingPayment: false, checks: 1 })).toBe(false);
+  });
+
+  it('keeps checking a confirmed session until its meeting link exists', () => {
+    const confirmed = { ...base, status: 'CONFIRMED' as const };
+    expect(sessionPollInterval(confirmed, { awaitingPayment: true, checks: 1 })).toBe(MEETING_LINK_POLL_MS);
+    expect(sessionPollInterval({ ...confirmed, meetingUrl: 'https://meet.google.com/abc-defg-hij' }, { awaitingPayment: true, checks: 1 })).toBe(false);
   });
 });

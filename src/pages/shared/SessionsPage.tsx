@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, CalendarClock, CalendarDays, Check, List, Search, Video, X } from 'lucide-react';
+import { Calendar, CalendarClock, CalendarDays, Check, List, Search, X } from 'lucide-react';
 import type { Session, SessionStatus } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,12 +9,14 @@ import { AsyncContent } from '@/components/common/AsyncContent';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
+import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { SessionCard } from '@/components/booking/SessionCard';
 import { SessionsWeekView } from '@/components/sessions/SessionsWeekView';
 import { useMySessions, useRespondToRequest } from '@/data/sessions';
+import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { cn } from '@/lib/cn';
-import { joinState, sortByStart } from '@/lib/sessions';
+import { awaitsPayment, joinState, needsMentorAnswer, sortByStart } from '@/lib/sessions';
 import { paths } from '@/app/paths';
 
 type ViewerRole = 'STUDENT' | 'MENTOR';
@@ -68,6 +70,7 @@ function ViewToggle({ view, onChange }: { view: 'list' | 'week'; onChange: (view
 export default function SessionsPage({ role }: { role: ViewerRole }) {
   const sessions = useMySessions(role);
   const respond = useRespondToRequest();
+  const meeting = useMeetingJoin();
   const [view, setView] = useState<'list' | 'week'>('list');
   const [declining, setDeclining] = useState<Session | null>(null);
   const student = role === 'STUDENT';
@@ -75,11 +78,11 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
   const counterpart = student ? 'mentor' : 'student';
 
   function actions(session: Session) {
-    const join = joinState(session) === 'open' && session.meetingUrl;
     const answering = respond.isPending && respond.variables?.requestId === session.id;
     return (
       <>
-        {!student && session.status === 'PENDING' && (
+        {awaitsPayment(session) && <span className="text-xs text-ink-secondary">Waiting for payment</span>}
+        {!student && needsMentorAnswer(session) && (
           <>
             <Button size="sm" loading={answering && respond.variables?.accept} disabled={respond.isPending} onClick={() => respond.mutate({ requestId: session.id, accept: true })}>
               <Check /> Accept
@@ -89,8 +92,11 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
             </Button>
           </>
         )}
-        {join && (
-          <Button asChild size="sm"><a href={session.meetingUrl!} target="_blank" rel="noreferrer"><Video /> Join</a></Button>
+        {meeting.canJoinNow(session) && (
+          <JoinMeetingButton size="sm" url={session.meetingUrl} onJoin={() => meeting.onJoin(session)}>Join</JoinMeetingButton>
+        )}
+        {meeting.isParticipant(session) && joinState(session, meeting.now) === 'preparing' && (
+          <span className="text-xs text-ink-secondary">Meeting link is being created</span>
         )}
         <Button asChild size="sm" variant="secondary"><Link to={area.session(session.id)}>View details</Link></Button>
         {student && session.status === 'COMPLETED' && !session.reviewed && <Badge tone="brand">Waiting for your review</Badge>}

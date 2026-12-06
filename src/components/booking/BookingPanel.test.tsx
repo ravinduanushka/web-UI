@@ -46,4 +46,28 @@ describe('BookingPanel', () => {
     expect(await screen.findByText(/Slot is not available/)).toBeTruthy();
     expect(onBook).toHaveBeenCalledWith(slot, 'CV review');
   });
+
+  it('opens with the time a mentor invited the student to', () => {
+    render(<BookingPanel mentor={mentor} slots={[slot]} onBook={vi.fn()} invitedSlotId="s1" now={now} />);
+    expect(screen.getByText(/invited you to the time selected below/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /review booking/i })).toBeTruthy();
+  });
+
+  it('says when the invited time is gone', () => {
+    render(<BookingPanel mentor={mentor} slots={[{ ...slot, status: 'BOOKED' }]} onBook={vi.fn()} invitedSlotId="s1" now={now} />);
+    expect(screen.getByText(/no longer free/)).toBeTruthy();
+  });
+
+  it('books a paid session only through PayHere, without a request for the mentor to accept', () => {
+    const paid = { ...mentor, hourlyRate: 2500 };
+    const onBook = vi.fn();
+    const onPay = vi.fn().mockResolvedValue(undefined);
+    render(<BookingPanel mentor={paid} slots={[slot]} onBook={onBook} onPayWithPayhere={onPay} invitedSlotId="s1" now={now} />);
+    expect(screen.getByText(/pay to confirm it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /review booking/i }));
+    expect(screen.queryByRole('button', { name: /send request/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /with PayHere/ }));
+    expect(onPay).toHaveBeenCalledWith(slot, '');
+    expect(onBook).not.toHaveBeenCalled();
+  });
 });

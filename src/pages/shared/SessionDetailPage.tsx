@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, CheckCircle2 } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Calendar, CheckCircle2, CreditCard, RotateCcw } from 'lucide-react';
 import type { Session, SessionTask, SessionTaskType } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { AsyncContent } from '@/components/common/AsyncContent';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { MeetingCard } from '@/components/booking/MeetingCard';
 import { MeetingLinkDialog } from '@/components/booking/MeetingLinkDialog';
+import { PaymentResultBanner } from '@/components/booking/PaymentResultBanner';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { RescheduleDialog } from '@/components/booking/RescheduleDialog';
 import { ReviewDialog } from '@/components/booking/ReviewDialog';
@@ -18,6 +22,8 @@ import { TaskDialog } from '@/components/sessions/TaskDialog';
 import { useSession } from '@/auth/session';
 import { useMentorSlots, useMySlots } from '@/data/mentors';
 import { useStartConversation } from '@/data/messages';
+import { useBookingPayment, useCreatePayhereCheckout } from '@/data/payments';
+import { useBookingRefund, useRequestRefund } from '@/data/refunds';
 import { useCreateSessionTask, useDeleteSessionTask, useSessionTasks, useUpdateSessionTask } from '@/data/sessionTasks';
 import {
   useCancelSession,
@@ -26,10 +32,14 @@ import {
   useRespondToRequest,
   useReviewSession,
   useSessionDetails,
+  useSessionLoadCount,
   useUpdateMeetingLink,
 } from '@/data/sessions';
+import { PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
 import { isFeatureOn } from '@/config/features';
+import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { formatPrice, formatSessionTime } from '@/lib/format';
+import { PAYMENT_RETURN_PARAM, paymentReturnUrl, submitPayhereCheckout } from '@/lib/payhere';
 import { paths } from '@/app/paths';
 
 type ViewerRole = 'STUDENT' | 'MENTOR';
@@ -103,9 +113,104 @@ function PlanSection({ session, role }: { session: Session; role: ViewerRole }) 
   );
 }
 
+function PaymentAndRefundCard({ session }: { session: Session }) {
+  const paymentQuery = useBookingPayment(session.id);
+  const refundQuery = useBookingRefund(session.id);
+  const payhere = useCreatePayhereCheckout();
+  const requestRefund = useRequestRefund();
+  const [refundOpen, setRefundOpen] = useState(false);
+
+  if (session.price <= 0) return null;
+
+  const payment = paymentQuery.data;
+  const refund = refundQuery.data;
+  const canPay = session.status === 'PENDING' && (!payment || payment.status === 'PENDING' || payment.status === 'FAILED');
+  const canRefund = payment?.status === 'PAID' && (!refund || refund.status === 'REJECTED' || refund.status === 'FAILED');
+
+  async function handlePay() {
+    const checkout = await payhere.mutateAsync({
+      bookingId: session.id,
+      returnUrl: paymentReturnUrl(window.location.origin, session.id),
+      cancelUrl: `${window.location.origin}${paths.student.session(session.id)}`,
+    });
+    submitPayhereCheckout(checkout);
+  }
+
+  return (
+    <Card className="p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <CreditCard className="size-4 text-ink-secondary" aria-hidden />
+          <h2 className="text-sm font-semibold text-ink">Payment & Refund</h2>
+        </div>
+        {payment ? (
+          <Badge tone={payment.status === 'PAID' ? 'success' : payment.status === 'REFUNDED' ? 'info' : 'accent'}>
+            {payment.status}
+          </Badge>
+        ) : (
+          <Badge tone="neutral">UNPAID</Badge>
+        )}
+      </div>
+
+      {payment?.orderId && (
+        <p className="text-xs text-ink-secondary">Order ID: {payment.orderId}</p>
+      )}
+
+      {refund && (
+        <div className="rounded-xl bg-surface-subtle p-3 text-xs space-y-1">
+          <p className="font-medium text-ink">Refund status: {refund.status}</p>
+          {refund.reason && <p className="text-ink-secondary">Reason: {refund.reason}</p>}
+          {refund.adminNote && <p className="text-ink-secondary">Note: {refund.adminNote}</p>}
+        </div>
+      )}
+
+      {(payhere.error || requestRefund.error) && (
+        <p role="alert" className="text-xs text-accent">{(payhere.error ?? requestRefund.error)?.message}</p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {canPay && (
+          <Button type="button" size="sm" onClick={() => void handlePay()} disabled={payhere.isPending}>
+            <CreditCard className="size-4" aria-hidden />
+            {payhere.isPending ? 'Opening PayHere...' : `Pay ${formatPrice(session.price)} with PayHere`}
+          </Button>
+        )}
+        {canRefund && (
+          <Button type="button" size="sm" variant="secondary" onClick={() => { requestRefund.reset(); setRefundOpen(true); }}>
+            <RotateCcw className="size-4" aria-hidden />
+            Request refund
+          </Button>
+        )}
+      </div>
+
+      {refundOpen && (
+        <ReasonDialog
+          title="Request a refund"
+          description="Tell us why you are requesting a refund for this session. Your request will be reviewed according to our refund policy."
+          confirmLabel="Submit refund request"
+          loading={requestRefund.isPending}
+          error={requestRefund.error?.message}
+          onClose={() => setRefundOpen(false)}
+          onConfirm={(reason) =>
+            requestRefund.mutate(
+              { bookingId: session.id, reason: reason || 'Session cancelled' },
+              { onSuccess: () => setRefundOpen(false) },
+            )
+          }
+        />
+      )}
+    </Card>
+  );
+}
+
 type OpenDialog = 'cancel' | 'decline' | 'move' | 'review' | 'link' | null;
 
-function SessionDetails({ session, role }: { session: Session; role: ViewerRole }) {
+interface PaymentReturn {
+  checking: boolean;
+  onRefresh: () => void;
+}
+
+function SessionDetails({ session, role, paymentReturn }: { session: Session; role: ViewerRole; paymentReturn: PaymentReturn | null }) {
   const user = useSession((s) => s.user);
   const navigate = useNavigate();
   const cancel = useCancelSession();
@@ -114,6 +219,7 @@ function SessionDetails({ session, role }: { session: Session; role: ViewerRole 
   const review = useReviewSession();
   const updateLink = useUpdateMeetingLink();
   const startConversation = useStartConversation();
+  const meeting = useMeetingJoin();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const student = role === 'STUDENT';
@@ -157,6 +263,7 @@ function SessionDetails({ session, role }: { session: Session; role: ViewerRole 
         <p className="font-display text-lg font-semibold text-ink">{formatPrice(session.price)}</p>
       </Card>
 
+      {paymentReturn && student && <PaymentResultBanner session={session} {...paymentReturn} />}
       {notice && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-success-soft p-3 text-sm text-success">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> {notice}
@@ -166,7 +273,18 @@ function SessionDetails({ session, role }: { session: Session; role: ViewerRole 
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <MeetingCard session={session} onEditLink={isFeatureOn('meetingLinkEdit') ? () => open('link') : undefined} />
+          {meeting.ready ? (
+            <MeetingCard
+              session={session}
+              now={meeting.now}
+              isParticipant={meeting.isParticipant(session)}
+              onJoin={() => meeting.onJoin(session)}
+              onEditLink={isFeatureOn('meetingLinkEdit') ? () => open('link') : undefined}
+            />
+          ) : (
+            <Skeleton className="h-36" />
+          )}
+          {student && <PaymentAndRefundCard session={session} />}
           {isFeatureOn('sessionTasks') && <PlanSection session={session} role={role} />}
         </div>
         <SessionActions
@@ -176,7 +294,7 @@ function SessionDetails({ session, role }: { session: Session; role: ViewerRole 
           accepting={respond.isPending}
           completing={complete.isPending}
           messaging={startConversation.isPending}
-          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and the meeting link is ready.`) })}
+          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and the Google Meet link appears below once it is created.`) })}
           onDecline={() => open('decline')}
           onCancel={() => open('cancel')}
           onReschedule={() => open('move')}
@@ -236,8 +354,13 @@ function SessionDetails({ session, role }: { session: Session; role: ViewerRole 
 // one session with its meeting link, plan and every action for the viewer
 export default function SessionDetailPage({ role }: { role: ViewerRole }) {
   const { id = '' } = useParams();
-  const session = useSessionDetails(id);
+  const returnedFromPayment = useSearchParams()[0].get(PAYMENT_RETURN_PARAM) === 'success';
+  const session = useSessionDetails(id, { awaitingPayment: returnedFromPayment });
+  const loads = useSessionLoadCount(id);
   const back = areaFor(role).sessions;
+  const paymentReturn = returnedFromPayment
+    ? { checking: session.isFetching || loads < PAYMENT_CONFIRM_MAX_CHECKS, onRefresh: () => void session.refetch() }
+    : null;
 
   return (
     <div>
@@ -245,7 +368,7 @@ export default function SessionDetailPage({ role }: { role: ViewerRole }) {
         <ArrowLeft className="size-4" aria-hidden /> Back to sessions
       </Link>
       <AsyncContent query={session} loading={<ListSkeleton rows={2} rowClassName="h-40" />}>
-        {(data) => <SessionDetails session={data} role={role} />}
+        {(data) => <SessionDetails session={data} role={role} paymentReturn={paymentReturn} />}
       </AsyncContent>
     </div>
   );

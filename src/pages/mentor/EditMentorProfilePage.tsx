@@ -41,7 +41,8 @@ export default function EditMentorProfilePage() {
           const profile = data ?? blankMentor(user);
           return (
             <MentorProfileForm
-              key={profile.id}
+              // the profile id is empty until the first save creates it, the user id keeps the form mounted
+              key={user?.id ?? profile.id}
               mentor={profile}
               email={user?.email ?? ''}
               publicPath={paths.mentor(profile.id)}

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { CANCELLATION_WINDOW_HOURS } from '@/config/constants';
 import { formatDateTime } from '@/lib/format';
-import { canCancel, canReschedule, hasStarted } from '@/lib/sessions';
+import { awaitsPayment, canCancel, canReschedule, hasStarted, needsMentorAnswer } from '@/lib/sessions';
 
 interface SessionActionsProps {
   session: Session;
@@ -43,7 +43,14 @@ export function SessionActions(props: SessionActionsProps) {
     <Card className="h-fit">
       <CardHeader title="Actions" />
       <CardBody className="space-y-3">
-        {pending && !student && (
+        {awaitsPayment(session) && (
+          <p className="text-sm text-ink-secondary">
+            {student
+              ? 'Waiting for your payment. The session is confirmed as soon as it goes through, with no wait for the mentor.'
+              : `Waiting for ${session.studentName} to pay. The session confirms on its own once paid, so there is nothing to accept.`}
+          </p>
+        )}
+        {needsMentorAnswer(session) && !student && (
           <>
             <p className="text-sm text-ink-secondary">
               {session.studentName} asked for this time{session.expiresAt && `. Answer by ${formatDateTime(session.expiresAt)} or it is released`}.
@@ -54,7 +61,7 @@ export function SessionActions(props: SessionActionsProps) {
             </div>
           </>
         )}
-        {pending && student && (
+        {needsMentorAnswer(session) && student && (
           <p className="text-sm text-ink-secondary">
             Waiting for {session.mentorName} to accept{session.expiresAt && ` by ${formatDateTime(session.expiresAt)}`}. You can withdraw the request any time until then.
           </p>

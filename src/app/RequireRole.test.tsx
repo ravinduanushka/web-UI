@@ -10,7 +10,8 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<p>Login page</p>} />
-        <Route path="/403" element={<p>Forbidden page</p>} />
+        <Route path="/onboarding" element={<p>Onboarding page</p>} />
+        <Route path="/mentor" element={<p>Mentor home</p>} />
         <Route path="/student" element={<RequireRole role="STUDENT" />}>
           <Route index element={<p>Student home</p>} />
         </Route>
@@ -23,7 +24,7 @@ const signInAs = (role: Role) =>
   useSession.setState({ user: { id: 'u1', name: 'Kasun Fernando', email: 'kasun@example.com', avatarUrl: null, role } });
 
 describe('RequireRole', () => {
-  beforeEach(() => useSession.setState({ user: null, newAccount: null, status: 'ready' }));
+  beforeEach(() => useSession.setState({ user: null, newAccount: null, needsDetails: false, status: 'ready' }));
 
   it('waits while the account is being checked', () => {
     useSession.setState({ status: 'loading' });
@@ -36,10 +37,17 @@ describe('RequireRole', () => {
     expect(screen.getByText('Login page')).toBeTruthy();
   });
 
-  it('blocks users with a different role', () => {
+  it('sends users with a different role to their own home', () => {
     signInAs('MENTOR');
     renderAt('/student');
-    expect(screen.getByText('Forbidden page')).toBeTruthy();
+    expect(screen.getByText('Mentor home')).toBeTruthy();
+  });
+
+  it('sends an account without onboarding details back to onboarding', () => {
+    signInAs('STUDENT');
+    useSession.setState({ needsDetails: true });
+    renderAt('/student');
+    expect(screen.getByText('Onboarding page')).toBeTruthy();
   });
 
   it('lets the right role in', () => {

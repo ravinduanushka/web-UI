@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BookingInput, Session, SessionReviewInput, SessionStatus } from '@/types';
 import { fromCents } from '@/lib/format';
+import { sessionPollInterval } from '@/lib/sessions';
 import { api, listAll } from './http';
 import { keys } from './keys';
 
@@ -81,6 +82,9 @@ export const sessionsApi = {
   updateMeetingLink: ({ sessionId, meetingUrl }: { sessionId: string; meetingUrl: string }) =>
     api<unknown>(`/api/bookings/${sessionId}/session`, { method: 'PUT', body: { meetingUrl: meetingUrl.trim() } }),
 
+  // mentor only, records that the meeting began; the api refuses a second start or one too early
+  start: (sessionId: string) => api<unknown>(`/api/bookings/${sessionId}/session/start`, { method: 'POST' }),
+
   // only the student can complete, and reviews need a completed session
   complete: (sessionId: string) => api<unknown>(`/api/bookings/${sessionId}/session/complete`, { method: 'POST' }),
 
@@ -96,8 +100,19 @@ export const useMySessions = (role: 'STUDENT' | 'MENTOR') =>
     queryFn: role === 'STUDENT' ? sessionsApi.forStudent : sessionsApi.forMentor,
   });
 export const useBookingRequests = () => useQuery({ queryKey: keys.bookingRequests, queryFn: sessionsApi.requests });
-export const useSessionDetails = (sessionId: string) =>
-  useQuery({ queryKey: keys.session(sessionId), queryFn: () => sessionsApi.get(sessionId), enabled: !!sessionId });
+// re-checks while the backend still has to confirm the payment or create the meeting link
+export const useSessionDetails = (sessionId: string, { awaitingPayment = false } = {}) =>
+  useQuery({
+    queryKey: keys.session(sessionId),
+    queryFn: () => sessionsApi.get(sessionId),
+    enabled: !!sessionId,
+    refetchInterval: (query) =>
+      query.state.data ? sessionPollInterval(query.state.data, { awaitingPayment, checks: query.state.dataUpdateCount }) : false,
+  });
+
+// how many times the session has loaded, used to stop waiting on a payment confirmation
+export const useSessionLoadCount = (sessionId: string) =>
+  useQueryClient().getQueryState(keys.session(sessionId))?.dataUpdateCount ?? 0;
 
 // every booking change can move a slot and creates a notification, so those refresh too
 function useBookingMutation<T, R>(mutationFn: (input: T) => Promise<R>, extraKeys: readonly (readonly unknown[])[] = []) {
@@ -121,4 +136,6 @@ export const useBookSession = () => useBookingMutation(sessionsApi.book);
 export const useRescheduleSession = () => useBookingMutation(sessionsApi.reschedule);
 export const useUpdateMeetingLink = () => useBookingMutation(sessionsApi.updateMeetingLink);
 export const useCompleteSession = () => useBookingMutation(sessionsApi.complete);
-export const useReviewSession = () => useBookingMutation(sessionsApi.review, [['reviews'], ['mentor'], ['mentors']]);
+// nothing on screen depends on the start, so nothing is refreshed
+export const useStartSession = () => useMutation({ mutationFn: sessionsApi.start });
+export const useReviewSession =() => useBookingMutation(sessionsApi.review, [['reviews'], ['mentor'], ['mentors']]);

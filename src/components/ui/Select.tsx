@@ -14,6 +14,8 @@ interface SelectProps {
   options: readonly string[] | readonly { value: string; label: string }[];
   className?: string;
   'aria-label'?: string;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 }
 
 // pass options as plain strings or as value label pairs

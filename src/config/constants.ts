@@ -67,3 +67,16 @@ export const NOTIFICATION_PAGE_SIZE = 20;
 // the api has no push channel yet, so the bell polls
 export const NOTIFICATION_POLL_MS = 60_000;
 export const GOAL_TITLE_MAX_LENGTH = 100;
+
+// only these hosts are opened from Join, anything else could send people to an unknown site
+// jitsi stays until the backend creates google meet links, then remove it
+export const MEETING_URL_ORIGINS: readonly string[] = ['https://meet.google.com', 'https://meet.jit.si'];
+// keeps "Join opens soon" moving to "Join" without a reload
+export const NOW_TICK_MS = 30_000;
+// the backend creates the link after confirming, a session waiting for it checks back this often
+export const MEETING_LINK_POLL_MS = 15_000;
+// PayHere tells the api about a payment a few seconds after the student is sent back
+export const PAYMENT_CONFIRM_POLL_MS = 3_000;
+export const PAYMENT_CONFIRM_MAX_CHECKS = 20;
+// highest price per session a mentor can set, guards against typos with extra zeros
+export const MAX_SESSION_PRICE = 100_000;

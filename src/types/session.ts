@@ -32,6 +32,12 @@ export interface Session {
   mentorshipId?: string | null;
 }
 
+// the signed in person looking at a session, a mentor also has a profile id
+export interface SessionViewer {
+  userId: string;
+  mentorId?: string | null;
+}
+
 // what the student sends with a booking
 export interface BookingInput {
   slotId: string;

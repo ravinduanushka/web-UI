@@ -1,10 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from './http';
 
 export interface CreatePayhereCheckoutInput {
   bookingId?: string;
   slotId?: string;
-  mentorId?: string;
   topic?: string;
   returnUrl?: string;
   cancelUrl?: string;
@@ -35,15 +34,40 @@ export interface PayhereCheckoutResponse {
   };
 }
 
+export interface PaymentRecord {
+  id: string;
+  bookingId: string;
+  studentId: string;
+  orderId: string | null;
+  amountCents: number;
+  currency: string;
+  provider: string;
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  transactionId: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const paymentsApi = {
   createPayhereCheckout: (input: CreatePayhereCheckoutInput) =>
     api<PayhereCheckoutResponse>('/api/payments/payhere/checkout', {
       method: 'POST',
       body: input,
     }),
+
+  forBooking: (bookingId: string) =>
+    api<PaymentRecord | null>(`/api/bookings/${bookingId}/payment`),
 };
 
 export const useCreatePayhereCheckout = () =>
   useMutation({
     mutationFn: paymentsApi.createPayhereCheckout,
+  });
+
+export const useBookingPayment = (bookingId: string) =>
+  useQuery({
+    queryKey: ['booking-payment', bookingId],
+    queryFn: () => paymentsApi.forBooking(bookingId),
+    enabled: !!bookingId,
   });
