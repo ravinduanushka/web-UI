@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { CANCELLATION_WINDOW_HOURS } from '@/config/constants';
+import { canMessageAbout } from '@/data/messages';
 import { formatDateTime } from '@/lib/format';
 import { awaitsPayment, canCancel, canReschedule, hasStarted, needsMentorAnswer } from '@/lib/sessions';
 
@@ -103,9 +104,11 @@ export function SessionActions(props: SessionActionsProps) {
           </p>
         )}
 
-        <Button variant="ghost" className="w-full" loading={messaging} onClick={props.onMessage}>
-          <MessageSquare /> Message the {other}
-        </Button>
+        {(!student || canMessageAbout(session)) && (
+          <Button variant="ghost" className="w-full" loading={messaging} onClick={props.onMessage}>
+            <MessageSquare /> Message the {other}
+          </Button>
+        )}
       </CardBody>
     </Card>
   );
