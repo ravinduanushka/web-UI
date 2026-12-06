@@ -1,20 +1,20 @@
 import type { Session } from '@/types';
 import { useMentorSlots } from '@/data/mentors';
-import { useCreateRescheduleRequest } from '@/data/rescheduleRequests';
-import { RequestSlotChangeDialog } from './RequestSlotChangeDialog';
+import { useRescheduleSession } from '@/data/sessions';
+import { RescheduleBookingDialog } from './RescheduleBookingDialog';
 
-// the student asks the mentor of this session for another time, nothing moves until the mentor answers
+// move the session to another free time owned by its mentor
 export function ChangeTimeSlotDialog({ session, onDone, onClose }: { session: Session; onDone: () => void; onClose: () => void }) {
   const slots = useMentorSlots(session.mentorId ?? '');
-  const create = useCreateRescheduleRequest();
+  const reschedule = useRescheduleSession();
   return (
-    <RequestSlotChangeDialog
+    <RescheduleBookingDialog
       session={session}
       slots={slots}
-      saving={create.isPending}
-      saveError={create.error?.message}
+      saving={reschedule.isPending}
+      saveError={reschedule.error?.message}
       onClose={onClose}
-      onSend={({ note, preferredSlotIds }) => create.mutate({ sessionId: session.id, note, preferredSlotIds }, { onSuccess: onDone })}
+      onConfirm={(slot) => reschedule.mutate({ sessionId: session.id, slotId: slot.id }, { onSuccess: onDone })}
     />
   );
 }

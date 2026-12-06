@@ -74,6 +74,9 @@ export const sessionsApi = {
   book: ({ slotId, topic }: BookingInput) =>
     api<BookingResponse>('/api/bookings', { method: 'POST', body: { slotId, topic: topic.trim() || undefined } }).then(toSession),
 
+  reschedule: ({ sessionId, slotId }: { sessionId: string; slotId: string }) =>
+    api<BookingResponse>(`/api/bookings/${sessionId}/reschedule`, { method: 'POST', body: { slotId } }).then(toSession),
+
   // proposed endpoint, feature meetingLinkEdit
   updateMeetingLink: ({ sessionId, meetingUrl }: { sessionId: string; meetingUrl: string }) =>
     api<unknown>(`/api/bookings/${sessionId}/session`, { method: 'PUT', body: { meetingUrl: meetingUrl.trim() } }),
@@ -129,6 +132,7 @@ function useBookingMutation<T, R>(mutationFn: (input: T) => Promise<R>, extraKey
 export const useCancelSession = () => useBookingMutation(sessionsApi.cancel);
 export const useRespondToRequest = () => useBookingMutation(sessionsApi.respondToRequest);
 export const useBookSession = () => useBookingMutation(sessionsApi.book);
+export const useRescheduleSession = () => useBookingMutation(sessionsApi.reschedule);
 export const useUpdateMeetingLink = () => useBookingMutation(sessionsApi.updateMeetingLink);
 export const useCompleteSession = () => useBookingMutation(sessionsApi.complete);
 // nothing on screen depends on the start, so nothing is refreshed
