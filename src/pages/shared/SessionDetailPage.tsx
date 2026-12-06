@@ -14,14 +14,14 @@ import { MeetingLinkDialog } from '@/components/booking/MeetingLinkDialog';
 import { PaymentResultBanner } from '@/components/booking/PaymentResultBanner';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { RescheduleDialog } from '@/components/booking/RescheduleDialog';
-import { RequestSlotChangeDialog } from '@/components/booking/RequestSlotChangeDialog';
+import { ChangeTimeSlotDialog } from '@/components/booking/ChangeTimeSlotDialog';
 import { ReviewDialog } from '@/components/booking/ReviewDialog';
 import { SessionStatusBadge } from '@/components/booking/SessionStatusBadge';
 import { SessionActions } from '@/components/sessions/SessionActions';
 import { SessionPlan } from '@/components/sessions/SessionPlan';
 import { TaskDialog } from '@/components/sessions/TaskDialog';
 import { useSession } from '@/auth/session';
-import { useMentorSlots, useMySlots } from '@/data/mentors';
+import { useMySlots } from '@/data/mentors';
 import { useStartConversation } from '@/data/messages';
 import { useBookingPayment, useCreatePayhereCheckout } from '@/data/payments';
 import { useBookingRefund, useRequestRefund } from '@/data/refunds';
@@ -37,7 +37,6 @@ import {
 } from '@/data/sessions';
 import {
   useApproveRescheduleRequest,
-  useCreateRescheduleRequest,
   useRejectRescheduleRequest,
   useRescheduleRequests,
 } from '@/data/rescheduleRequests';
@@ -51,22 +50,6 @@ import { paths } from '@/app/paths';
 type ViewerRole = 'STUDENT' | 'MENTOR';
 
 const areaFor = (role: ViewerRole) => (role === 'STUDENT' ? paths.student : paths.mentorArea);
-
-// the student asks for another time, the mentor never moves a session without a request
-function RequestChangeDialog({ session, onDone, onClose }: { session: Session; onDone: () => void; onClose: () => void }) {
-  const slots = useMentorSlots(session.mentorId ?? '');
-  const create = useCreateRescheduleRequest();
-  return (
-    <RequestSlotChangeDialog
-      session={session}
-      slots={slots}
-      saving={create.isPending}
-      saveError={create.error?.message}
-      onClose={onClose}
-      onSend={({ note, preferredSlotIds }) => create.mutate({ sessionId: session.id, note, preferredSlotIds }, { onSuccess: onDone })}
-    />
-  );
-}
 
 // the mentor picks one of their own free slots to answer a request
 function ChooseTimeDialog({ session, request, onDone, onClose }: { session: Session; request: RescheduleRequest; onDone: () => void; onClose: () => void }) {
@@ -355,7 +338,7 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
         />
       )}
       {dialog === 'requestChange' && (
-        <RequestChangeDialog session={session} onClose={() => setDialog(null)} onDone={finish(`Request sent. ${otherName} will pick a new time, and your session stays as it is until then.`)} />
+        <ChangeTimeSlotDialog session={session} onClose={() => setDialog(null)} onDone={finish(`Request sent. ${otherName} will pick a new time, and your session stays as it is until then.`)} />
       )}
       {dialog === 'chooseTime' && openRequest && (
         <ChooseTimeDialog session={session} request={openRequest} onClose={() => setDialog(null)} onDone={finish(`Moved. ${otherName} has been notified of the new time.`)} />
