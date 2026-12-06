@@ -35,7 +35,7 @@ export default function EditMentorProfilePage() {
 
   return (
     <div className="max-w-6xl">
-      <PageHeader title="Profile" description="What students see when they find and book you" />
+      <PageHeader eyebrow="About you" title="Profile" description="What students see when they find and book you" />
       <AsyncContent query={mentor} loading={<ListSkeleton rows={4} rowClassName="h-48" />}>
         {(data) => {
           const profile = data ?? blankMentor(user);

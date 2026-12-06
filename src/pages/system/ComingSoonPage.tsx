@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 export default function ComingSoonPage({ title }: { title: string }) {
   return (
     <>
-      <PageHeader title={title} />
+      <PageHeader eyebrow="Soon" title={title} />
       <EmptyState icon={Construction} title="Coming soon" description="This page is being designed and will be available in a later release." />
     </>
   );
