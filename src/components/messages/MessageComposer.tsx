@@ -3,6 +3,7 @@ import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Input';
 import { MESSAGE_MAX_LENGTH } from '@/config/constants';
+import { ApiError } from '@/data/http';
 
 interface MessageComposerProps {
   // the composer shows progress and failure around this call
@@ -14,6 +15,7 @@ interface MessageComposerProps {
 export function MessageComposer({ onSend, recipientName }: MessageComposerProps) {
   const [text, setText] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'failed'>('idle');
+  const [error, setError] = useState('');
   const sending = status === 'sending';
   const empty = !text.trim();
 
@@ -24,7 +26,9 @@ export function MessageComposer({ onSend, recipientName }: MessageComposerProps)
       await onSend(text.trim());
       setText('');
       setStatus('idle');
-    } catch {
+    } catch (e) {
+      // a 403 says why the person cannot be messaged, e.g. no booked session yet
+      setError(e instanceof ApiError && e.status === 403 ? e.message : '');
       setStatus('failed');
     }
   }
@@ -45,7 +49,7 @@ export function MessageComposer({ onSend, recipientName }: MessageComposerProps)
   return (
     <form onSubmit={handleSubmit} className="border-t border-line p-3">
       {status === 'failed' && (
-        <p role="alert" className="mb-2 text-xs text-accent">Your message could not be sent. Please try again.</p>
+        <p role="alert" className="mb-2 text-xs text-accent">{error || 'Your message could not be sent. Please try again.'}</p>
       )}
       <div className="flex items-end gap-2">
         <label htmlFor="message-text" className="sr-only">Message {recipientName}</label>

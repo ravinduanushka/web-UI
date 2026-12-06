@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Contact, ConversationSummary, Message, Role } from '@/types';
+import type { Contact, ConversationSummary, Message, Role, Session, SessionStatus } from '@/types';
 import { fileUrl } from '@/config/env';
-import { mentorsApi, toMentor, type MentorSummaryResponse } from './mentors';
+import { mentorsApi } from './mentors';
 import { sessionsApi } from './sessions';
 import { api, listAll } from './http';
 import { keys } from './keys';
@@ -30,18 +30,22 @@ const toSummary = (c: ConversationResponse & { with: NonNullable<ConversationRes
 
 const toMessage = (m: MessageResponse): Message => ({ id: m.id, senderId: m.senderId, text: m.content, sentAt: m.sentAt });
 
-const CONTACT_SEARCH_SIZE = 20;
+// the api lets a student message a mentor only after a confirmed or completed session
+const MESSAGEABLE: SessionStatus[] = ['CONFIRMED', 'COMPLETED'];
 
+export const canMessageAbout = (session: Session) => MESSAGEABLE.includes(session.status);
+
+// students can message the mentors of their confirmed or completed sessions
 async function mentorContacts(query: string): Promise<Contact[]> {
-  const list = await listAll<MentorSummaryResponse>('/api/mentors', { query: query.trim(), size: CONTACT_SEARCH_SIZE });
-  return list.map(toMentor).map((m) => ({
-    id: m.id,
-    mentorId: m.id,
-    name: m.name,
-    role: 'MENTOR',
-    avatarUrl: m.avatarUrl,
-    headline: [m.title, m.organization].filter(Boolean).join(' at '),
-  }));
+  const sessions = await sessionsApi.forStudent();
+  const q = query.trim().toLowerCase();
+  const byId = new Map<string, Contact>();
+  for (const s of sessions) {
+    if (s.mentorId && canMessageAbout(s) && !byId.has(s.mentorId)) {
+      byId.set(s.mentorId, { id: s.mentorId, mentorId: s.mentorId, name: s.mentorName, role: 'MENTOR', avatarUrl: null, headline: 'Mentor' });
+    }
+  }
+  return [...byId.values()].filter((p) => !q || p.name.toLowerCase().includes(q));
 }
 
 // mentors can message the students who booked them
