@@ -97,6 +97,7 @@ export default function MentorVerificationPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Trust"
         title="Mentor verification"
         description={count !== undefined && `${count} ${count === 1 ? 'application' : 'applications'} waiting for review`}
       />

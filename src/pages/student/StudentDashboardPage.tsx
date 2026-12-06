@@ -10,12 +10,14 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PersonRow } from '@/components/common/PersonRow';
 import { RatingStars } from '@/components/common/RatingStars';
 import { StatCard } from '@/components/common/StatCard';
+import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
 import { SessionCard } from '@/components/booking/SessionCard';
 import { useSession } from '@/auth/session';
+import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { useGoals } from '@/data/goals';
 import { useMentors, useSavedMentors } from '@/data/mentors';
 import { useStudentSessions } from '@/data/sessions';
-import { isUpcoming, joinState, sortByStart } from '@/lib/sessions';
+import { isUpcoming, sortByStart } from '@/lib/sessions';
 import { firstName } from '@/lib/format';
 import { EMPTY_FILTERS } from '@/lib/mentorFilters';
 import { paths } from '@/app/paths';
@@ -27,12 +29,14 @@ export default function StudentDashboardPage() {
   const goals = useGoals();
   const mentors = useMentors(EMPTY_FILTERS);
   const saved = useSavedMentors();
+  const meeting = useMeetingJoin();
   const upcoming = sessions.data?.filter(isUpcoming) ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Welcome back, ${firstName(user?.name ?? 'there')}`}
+        eyebrow="Overview"
+        title={<>Welcome back, <span className="text-coral">{firstName(user?.name ?? 'there')}</span></>}
         description={sessions.data && `You have ${upcoming.length} upcoming ${upcoming.length === 1 ? 'session' : 'sessions'}.`}
         actions={<Button asChild><Link to={paths.student.mentors}>Find a mentor <ArrowRight /></Link></Button>}
       />
@@ -62,8 +66,8 @@ export default function StudentDashboardPage() {
                     detailsHref={paths.student.session(next.id)}
                     actions={
                       <>
-                        {joinState(next) === 'open' && next.meetingUrl && (
-                          <Button asChild size="sm"><a href={next.meetingUrl} target="_blank" rel="noreferrer">Join session</a></Button>
+                        {meeting.canJoinNow(next) && (
+                          <JoinMeetingButton size="sm" url={next.meetingUrl} onJoin={() => meeting.onJoin(next)}>Join session</JoinMeetingButton>
                         )}
                         <Button asChild size="sm" variant="secondary"><Link to={paths.student.session(next.id)}>View details</Link></Button>
                       </>
@@ -79,7 +83,7 @@ export default function StudentDashboardPage() {
           <Card>
             <CardHeader
               title="Career goals"
-              action={<Button asChild variant="ghost" size="sm"><Link to={paths.student.goals}>Manage</Link></Button>}
+              action={<Button asChild variant="ghost" size="sm" className="text-coral hover:text-coral-deep"><Link to={paths.student.goals}>Manage</Link></Button>}
             />
             <CardBody>
               <AsyncContent query={goals} loading={<ListSkeleton rows={3} rowClassName="h-8" />}>
@@ -107,7 +111,7 @@ export default function StudentDashboardPage() {
           <section aria-labelledby="recommended-mentors">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="recommended-mentors" className="text-lg font-semibold text-ink">Recommended mentors</h2>
-              <Button asChild variant="ghost" size="sm"><Link to={paths.student.mentors}>See all</Link></Button>
+              <Button asChild variant="ghost" size="sm" className="text-coral hover:text-coral-deep"><Link to={paths.student.mentors}>See all</Link></Button>
             </div>
             <Card className="p-4">
               <AsyncContent query={mentors} loading={<ListSkeleton rows={3} rowClassName="h-14" />}>

@@ -115,7 +115,7 @@ export function ServicesSection() {
   return (
     <LandingSection
       id="services"
-      eyebrow="What you get"
+      eyebrow="Ways to learn"
       title="How MentorConnect helps you"
       subtitle="Three ways to get the guidance you need, whenever you need it."
       className="pt-6 sm:pt-10 lg:pt-14"

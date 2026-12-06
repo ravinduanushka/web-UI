@@ -39,6 +39,7 @@ export default function MentorsPage({ profilePath, savedIds, pendingSaveId, onTo
   return (
     <div>
       <PageHeader
+        eyebrow="Discover"
         title="Find mentors"
         description={count === undefined ? 'Searching…' : `${count} ${count === 1 ? 'mentor' : 'mentors'} found`}
       />

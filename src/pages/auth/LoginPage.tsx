@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { useSession } from '@/auth/session';
+import { AuthSetupNotice } from '@/components/auth/AuthSetupNotice';
+import { rememberReturnPath, useSession } from '@/auth/session';
+import { missingAsgardeoSettings } from '@/config/env';
 import { paths } from '@/app/paths';
 
 // log in hands off to asgardeo
@@ -13,10 +15,14 @@ export default function LoginPage() {
   const error = useSession((s) => s.error);
   const checking = useSession((s) => s.status === 'loading');
   const [leaving, setLeaving] = useState(false);
+  const missingSettings = missingAsgardeoSettings();
+  // pathname and search of the protected page that sent the person here
+  const from = (useLocation().state as { from?: string } | null)?.from ?? null;
 
   function handleSignIn() {
     // asgardeo takes over the page, the spinner covers the short wait before it does
     setLeaving(true);
+    rememberReturnPath(from);
     signIn();
   }
 
@@ -26,6 +32,8 @@ export default function LoginPage() {
         <h1 className="text-2xl font-semibold text-ink">Welcome back</h1>
         <p className="mt-1 text-sm text-ink-secondary">Log in to continue your mentoring journey</p>
       </div>
+
+      <AuthSetupNotice missing={missingSettings} />
 
       {error && (
         <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-accent-soft p-3 text-xs text-accent">
@@ -37,6 +45,7 @@ export default function LoginPage() {
       <Button
         size="lg"
         loading={checking || (leaving && !error)}
+        disabled={missingSettings.length > 0}
         className="w-full font-semibold transition-all duration-300 ease-out hover:scale-[1.01]"
         onClick={handleSignIn}
       >

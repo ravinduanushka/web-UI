@@ -84,6 +84,7 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
   return (
     <div>
       <PageHeader
+        eyebrow="Long term"
         title="Mentorships"
         description={student ? 'Long term mentoring with regular sessions' : 'Students who asked you for regular mentoring'}
         actions={student && <Button asChild variant="secondary"><Link to={paths.student.mentors}><Search /> Find a mentor</Link></Button>}

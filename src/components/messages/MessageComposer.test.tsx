@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { ApiError } from '@/data/http';
 import { MessageComposer } from './MessageComposer';
 
 function setup(onSend = vi.fn(() => Promise.resolve())) {
@@ -35,6 +36,14 @@ describe('MessageComposer', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send message' })); });
     expect(screen.getByRole('alert').textContent).toMatch(/could not be sent/);
     expect(box.value).toBe('Hi');
+  });
+
+  it('shows why the person cannot be messaged when the api says 403', async () => {
+    const reason = 'You can message a mentor only after booking a session with them';
+    const { box } = setup(vi.fn(() => Promise.reject(new ApiError(reason, 403))));
+    fireEvent.change(box, { target: { value: 'Hi' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send message' })); });
+    expect(screen.getByRole('alert').textContent).toBe(reason);
   });
 
   it('adds a new line with Shift and Enter instead of sending', () => {

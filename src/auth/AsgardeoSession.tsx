@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AuthProvider, useAuthContext } from '@asgardeo/auth-react';
-import { ASGARDEO } from '@/config/env';
+import { ASGARDEO, missingAsgardeoSettings } from '@/config/env';
 import { accountApi } from '@/data/account';
-import { isApiError, setAccessTokenProvider } from '@/data/http';
+import { isApiError, setAccessTokenProvider, setSessionExpiredHandler } from '@/data/http';
 import { queryClient } from '@/data/queryClient';
 import { router } from '@/app/router';
 import { homePathFor, paths } from '@/app/paths';
-import type { NewAccount } from '@/types';
+import type { NewAccount, OnboardingDetails, User } from '@/types';
 import { accessTokenProblem } from '@/lib/accessToken';
-import { readSignupRole, rememberSignupRole, useSession } from './session';
+import { readSignupRole, rememberSignupRole, takeReturnPath, useSession } from './session';
 
 // set before leaving for asgardeo so we know to route the person once they come back
 const RETURNING_KEY = 'mc_returning_from_sign_in';
@@ -20,6 +20,8 @@ const config = {
   signInRedirectURL: window.location.origin,
   signOutRedirectURL: window.location.origin,
   scope: ['openid', 'profile', 'email'],
+  // access tokens last about an hour, the sdk renews them with the refresh token before they expire
+  periodicTokenRefresh: true,
 };
 
 function markReturning(value: boolean) {
@@ -43,10 +45,13 @@ function isReturning() {
 function routeAfterSignIn() {
   if (!isReturning()) return;
   markReturning(false);
-  const { user, newAccount, error } = useSession.getState();
+  const { user, newAccount, needsDetails, error } = useSession.getState();
   // an existing account keeps its role, so a remembered sign up choice no longer applies
   if (user) rememberSignupRole(null);
-  if (user) void router.navigate(homePathFor(user.role), { replace: true });
+  const back = takeReturnPath();
+  if (user && needsDetails) void router.navigate(paths.onboarding, { replace: true });
+  // only a page inside the person's own area, a student link never opens for a mentor
+  else if (user) void router.navigate(back?.startsWith(homePathFor(user.role)) ? back : homePathFor(user.role), { replace: true });
   else if (newAccount) void router.navigate(readSignupRole() === 'MENTOR' ? `${paths.onboarding}?role=mentor` : paths.onboarding, { replace: true });
   else if (error) void router.navigate(paths.login, { replace: true });
 }
@@ -67,13 +72,34 @@ async function rejectedTokenMessage(auth: AuthContext) {
   );
 }
 
+async function registerOrRecover(details: OnboardingDetails) {
+  try {
+    return await accountApi.register(details);
+  } catch (error) {
+    if (!isApiError(error, 409)) throw error;
+    // a retry after the profile save failed finds this login already registered,
+    // a 404 here means the email belongs to another asgardeo login
+    return accountApi.me().catch((meError: unknown) => {
+      if (!isApiError(meError, 404)) throw meError;
+      throw new Error(
+        'This email is already linked to another MentorConnect login. Sign in with that account, or ask the MentorConnect team to remove the old one.',
+      );
+    });
+  }
+}
+
+// a failed check lets the person in, their profile page then shows what is missing
+const missingOnboardingDetails = (user: User) =>
+  accountApi.hasOnboardingDetails(user.role).then((saved) => !saved, () => false);
+
 // finds the signed in person in our api, a 404 means they still have to finish onboarding
 async function loadAccount(auth: AuthContext, isCancelled: () => boolean) {
   useSession.setState({ status: 'loading' });
   try {
     const user = await accountApi.me();
+    const needsDetails = await missingOnboardingDetails(user);
     if (isCancelled()) return;
-    useSession.setState({ user, newAccount: null, status: 'ready', error: null });
+    useSession.setState({ user, newAccount: null, needsDetails, status: 'ready', error: null });
   } catch (error) {
     if (isCancelled()) return;
     if (isApiError(error, 404)) {
@@ -87,7 +113,7 @@ async function loadAccount(auth: AuthContext, isCancelled: () => boolean) {
         email,
         name: `${firstName} ${lastName}`.trim() || auth.state.displayName || email,
       };
-      if (!isCancelled()) useSession.setState({ user: null, newAccount, status: 'ready', error: null });
+      if (!isCancelled()) useSession.setState({ user: null, newAccount, needsDetails: false, status: 'ready', error: null });
     } else {
       const message = isApiError(error, 401)
         ? await rejectedTokenMessage(auth)
@@ -96,10 +122,26 @@ async function loadAccount(auth: AuthContext, isCancelled: () => boolean) {
           : error instanceof Error
             ? error.message
             : 'We could not load your account. Please try again.';
-      useSession.setState({ user: null, newAccount: null, status: 'ready', error: message });
+      useSession.setState({ user: null, newAccount: null, needsDetails: false, status: 'ready', error: message });
     }
   }
   if (!isCancelled()) routeAfterSignIn();
+}
+
+// the sdk ignores signIn while it still holds a valid session, so reload the account instead of doing nothing
+async function signInOrReload(auth: AuthContext) {
+  markReturning(true);
+  if (await auth.isAuthenticated().catch(() => false)) await loadAccount(auth, () => false);
+  else await auth.signIn();
+}
+
+// a request was refused even with a fresh token, so the person has to sign in again
+function expireSession() {
+  if (!useSession.getState().user) return;
+  queryClient.clear();
+  useSession.setState({ user: null, newAccount: null, needsDetails: false, error: 'Your session has expired. Log in again to continue.' });
+  const { pathname, search } = window.location;
+  void router.navigate(paths.login, { replace: true, state: { from: `${pathname}${search}` } });
 }
 
 function SessionBridge() {
@@ -111,52 +153,36 @@ function SessionBridge() {
   });
 
   useEffect(() => {
-    setAccessTokenProvider(async () => {
+    setAccessTokenProvider(async ({ refresh } = {}) => {
       try {
+        if (refresh) await authRef.current.refreshAccessToken();
         return await authRef.current.getAccessToken();
       } catch {
         return null;
       }
     });
+    setSessionExpiredHandler(expireSession);
 
     useSession.setState({
-      signIn: () => {
-        markReturning(true);
-        // the sdk ignores signIn while its session is live, so reload the account instead of doing nothing
-        if (authRef.current.state.isAuthenticated) void loadAccount(authRef.current, () => false);
-        else void authRef.current.signIn();
-      },
+      signIn: () => void signInOrReload(authRef.current),
       signUp: (role) => {
         rememberSignupRole(role ?? null);
-        markReturning(true);
         // the asgardeo page offers create account next to sign in
-        if (authRef.current.state.isAuthenticated) void loadAccount(authRef.current, () => false);
-        else void authRef.current.signIn();
+        void signInOrReload(authRef.current);
       },
       signOut: () => {
         queryClient.clear();
         rememberSignupRole(null);
-        useSession.setState({ user: null, newAccount: null, error: null });
+        useSession.setState({ user: null, newAccount: null, needsDetails: false, error: null });
         void authRef.current.signOut();
       },
       completeOnboarding: async (details) => {
-        let user;
-        try {
-          user = await accountApi.register(details);
-        } catch (error) {
-          if (!isApiError(error, 409)) throw error;
-          // a retry after the profile save failed finds this login already registered,
-          // a 404 here means the email belongs to another asgardeo login
-          user = await accountApi.me().catch((meError: unknown) => {
-            if (!isApiError(meError, 404)) throw meError;
-            throw new Error(
-              'This email is already linked to another MentorConnect login. Sign in with that account, or ask the MentorConnect team to remove the old one.',
-            );
-          });
-        }
+        // an account left half finished is already registered, only its details are missing
+        let user = useSession.getState().user;
+        if (!user) user = await registerOrRecover(details);
         await accountApi.saveOnboardingDetails(details);
         rememberSignupRole(null);
-        useSession.setState({ user, newAccount: null, error: null });
+        useSession.setState({ user, newAccount: null, needsDetails: false, error: null });
       },
     });
   }, []);
@@ -166,7 +192,7 @@ function SessionBridge() {
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
-      useSession.setState({ user: null, newAccount: null, status: 'ready' });
+      useSession.setState({ user: null, newAccount: null, needsDetails: false, status: 'ready' });
       return;
     }
 
@@ -181,8 +207,25 @@ function SessionBridge() {
   return null;
 }
 
-// real sign in with asgardeo, wraps the whole app when mocks are off
+// without the asgardeo settings there is nothing to redirect to, the login page explains what is missing
+function UnconfiguredSession() {
+  useEffect(() => {
+    const toLogin = () => void router.navigate(paths.login);
+    useSession.setState({ status: 'ready', signIn: toLogin, signUp: toLogin, signOut: toLogin });
+  }, []);
+  return null;
+}
+
+// real sign in with asgardeo, wraps the whole app
 export function AsgardeoSession({ children }: { children: ReactNode }) {
+  if (missingAsgardeoSettings().length > 0) {
+    return (
+      <>
+        <UnconfiguredSession />
+        {children}
+      </>
+    );
+  }
   return (
     <AuthProvider config={config}>
       <SessionBridge />

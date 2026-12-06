@@ -24,10 +24,12 @@ interface MessagesPageProps {
   emptyHint: string;
   // who the new message search finds e.g. "mentors"
   contactNoun: string;
+  // shown in the new message dialog when there is nobody to message yet
+  noContactsHint?: string;
 }
 
 // inbox for students and mentors, two panes on desktop and list then thread on phones
-export default function MessagesPage({ emptyHint, contactNoun }: MessagesPageProps) {
+export default function MessagesPage({ emptyHint, contactNoun, noContactsHint }: MessagesPageProps) {
   const user = useSession((s) => s.user);
   const userId = user?.id ?? '';
   const [params, setParams] = useSearchParams();
@@ -94,6 +96,7 @@ export default function MessagesPage({ emptyHint, contactNoun }: MessagesPagePro
   return (
     <div>
       <PageHeader
+        eyebrow="Inbox"
         title="Messages"
         description={unread === undefined ? 'Your conversations' : unread > 0 ? `${unread} unread ${unread === 1 ? 'message' : 'messages'}` : 'You are all caught up'}
         actions={newMessageButton}
@@ -167,7 +170,11 @@ export default function MessagesPage({ emptyHint, contactNoun }: MessagesPagePro
           <AsyncContent query={contacts} loading={<ListSkeleton rows={4} rowClassName="h-14" />}>
             {(people) =>
               people.length === 0 ? (
-                <EmptyState icon={SearchX} title={`No ${contactNoun} found`} description="Check the spelling or try a different name." className="py-10" />
+                !contactQuery.trim() && noContactsHint ? (
+                  <EmptyState icon={SearchX} title={`No ${contactNoun} yet`} description={noContactsHint} className="py-10" />
+                ) : (
+                  <EmptyState icon={SearchX} title={`No ${contactNoun} found`} description="Check the spelling or try a different name." className="py-10" />
+                )
               ) : (
                 <ContactList contacts={people} onSelect={startWith} pendingId={start.isPending ? start.variables?.otherId : null} />
               )

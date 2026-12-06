@@ -21,7 +21,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Platform overview" description="Monitor activity and act on pending items" />
+      <PageHeader eyebrow="Admin" title="Platform overview" description="Monitor activity and act on pending items" />
 
       <AsyncContent query={stats} loading={<Skeleton className="h-24" />}>
         {(s) => (

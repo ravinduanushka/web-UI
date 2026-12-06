@@ -11,7 +11,7 @@ export default function StudentProfilePage() {
 
   return (
     <div className="max-w-6xl">
-      <PageHeader title="Profile" description="Build a profile mentors can learn from before you meet" />
+      <PageHeader eyebrow="About you" title="Profile" description="Build a profile mentors can learn from before you meet" />
       <AsyncContent query={profile} loading={<ListSkeleton rows={3} rowClassName="h-48" />}>
         {(data) => (
           <StudentProfileForm

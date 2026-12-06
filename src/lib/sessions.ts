@@ -1,8 +1,12 @@
 import { differenceInMinutes, parseISO } from 'date-fns';
-import type { MentoredStudent, Session, SessionTaskInput } from '@/types';
+import type { MentoredStudent, Session, SessionTaskInput, SessionViewer } from '@/types';
 import {
   CANCELLATION_WINDOW_HOURS,
   JOIN_EARLY_MINUTES,
+  MEETING_LINK_POLL_MS,
+  MEETING_URL_ORIGINS,
+  PAYMENT_CONFIRM_MAX_CHECKS,
+  PAYMENT_CONFIRM_POLL_MS,
   REVIEW_MAX_LENGTH,
   REVIEW_MIN_LENGTH,
   TASK_DETAILS_MAX_LENGTH,
@@ -17,11 +21,50 @@ export const isUpcoming = (s: Session) => s.status === 'PENDING' || s.status ===
 
 export const hasStarted = (s: Session, now: Date = new Date()) => parseISO(s.startsAt) <= now;
 
+// a meeting room path is required, the bare host is not a meeting
+export function isJoinableMeetingUrl(value: string | null | undefined): value is string {
+  if (!value) return false;
+  try {
+    const url = new URL(value.trim());
+    return MEETING_URL_ORIGINS.includes(url.origin) && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+export type JoinState = 'open' | 'early' | 'ended' | 'preparing' | 'invalid' | 'unavailable';
+
 // both sides use the same link, which opens a little before the start and closes at the end
-export function joinState(s: Session, now: Date = new Date()): 'open' | 'early' | 'ended' | 'unavailable' {
-  if (s.status !== 'CONFIRMED' || !s.meetingUrl) return 'unavailable';
+export function joinState(s: Session, now: Date = new Date()): JoinState {
+  if (s.status !== 'CONFIRMED') return 'unavailable';
   if (parseISO(s.endsAt) < now) return 'ended';
+  if (!s.meetingUrl) return 'preparing';
+  if (!isJoinableMeetingUrl(s.meetingUrl)) return 'invalid';
   return differenceInMinutes(parseISO(s.startsAt), now) > JOIN_EARLY_MINUTES ? 'early' : 'open';
+}
+
+// a paid booking is confirmed by its payment, the mentor never has to accept it
+export const isPaidSession = (s: Session) => s.price > 0;
+export const awaitsPayment = (s: Session) => s.status === 'PENDING' && isPaidSession(s);
+export const needsMentorAnswer = (s: Session) => s.status === 'PENDING' && !isPaidSession(s);
+
+// after a PayHere return the booking flips to confirmed once the api hears from PayHere; give up after a while
+export function sessionPollInterval(s: Session, { awaitingPayment, checks }: { awaitingPayment: boolean; checks: number }): number | false {
+  if (awaitingPayment && awaitsPayment(s)) return checks < PAYMENT_CONFIRM_MAX_CHECKS ? PAYMENT_CONFIRM_POLL_MS : false;
+  if (s.status === 'CONFIRMED' && !s.meetingUrl) return MEETING_LINK_POLL_MS;
+  return false;
+}
+
+// bookings hold the mentor's profile id, not their account id
+export const isSessionMentor = (s: Session, viewer: SessionViewer | null) => !!viewer?.mentorId && s.mentorId === viewer.mentorId;
+
+export const canJoin = (s: Session, viewer: SessionViewer | null) =>
+  !!viewer && ((!!s.studentId && s.studentId === viewer.userId) || isSessionMentor(s, viewer));
+
+// a waiting request comes first because it needs an answer
+export function nextSessionWith(studentId: string | null, sessions: Session[]) {
+  const upcoming = sortByStart(sessions.filter((s) => s.studentId === studentId && isUpcoming(s)));
+  return upcoming.find((s) => s.status === 'PENDING') ?? upcoming[0];
 }
 
 // a pending request can be withdrawn any time, a confirmed session only outside the change window
@@ -29,15 +72,6 @@ export const canCancel = (s: Session, now: Date = new Date()) =>
   s.status === 'PENDING' ? !hasStarted(s, now) : s.status === 'CONFIRMED' && !isInsideChangeWindow(s.startsAt, now);
 
 export const canReschedule = (s: Session, now: Date = new Date()) => isUpcoming(s) && !isInsideChangeWindow(s.startsAt, now);
-
-// meeting providers all use https, anything else is likely a typo
-export const isMeetingUrl = (value: string) => {
-  try {
-    return new URL(value.trim()).protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
 
 export const sortByStart =(list: Session[], direction: 'asc' | 'desc' = 'asc') =>
   [...list].sort((a, b) => (direction === 'asc' ? 1 : -1) * (Date.parse(a.startsAt) - Date.parse(b.startsAt)));

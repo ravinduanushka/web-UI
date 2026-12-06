@@ -17,7 +17,7 @@ export function Progress({ value, label, className }: ProgressProps) {
       aria-valuenow={value}
       className={cn('h-2 w-full overflow-hidden rounded-full bg-surface-muted', className)}
     >
-      <div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${value}%` }} />
+      <div className="h-full rounded-full bg-coral transition-[width] duration-200" style={{ width: `${value}%` }} />
     </div>
   );
 }

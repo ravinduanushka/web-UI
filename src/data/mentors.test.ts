@@ -59,3 +59,38 @@ describe('mentorsApi', () => {
     expect(body.timezone).toBeTruthy();
   });
 });
+
+describe('saving the signed in mentor profile', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const update = {
+    ...summary, firstName: 'Nimal', lastName: 'Silva', title: 'Engineer', organization: 'WSO2', industry: '', bio: 'Hi',
+    skills: ['React'], experienceYears: 8, hourlyRate: 2500, avatarUrl: null,
+    links: { linkedin: '', github: '', website: '' }, experience: [], education: [], certificates: [], projects: [], languages: [],
+  };
+  const account = { id: 'u1', email: 'n@example.com', firstName: 'Nimal', lastName: 'Silva', phone: null, profileImageKey: null, role: 'MENTOR' };
+  const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
+
+  it('saves the mentor profile before the account and leaves out an empty field', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => reply(200, account));
+    vi.stubGlobal('fetch', fetchMock);
+    await mentorsApi.updateMine(update);
+    const calls = fetchMock.mock.calls.map(([url, init]) => `${init.method} ${new URL(url).pathname}`);
+    expect(calls[0]).toBe('PUT /api/mentors/me');
+    expect(calls.at(-1)).toBe('PUT /api/users/me');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('industry');
+  });
+
+  it('says which part failed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(400, { message: 'Title must not be blank' })));
+    await expect(mentorsApi.updateMine(update)).rejects.toThrow('Your professional details were not saved. Title must not be blank');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string, init: RequestInit) =>
+        new URL(url).pathname === '/api/users/me' && init.method === 'PUT' ? reply(500, { message: 'Server error' }) : reply(200, account),
+      ),
+    );
+    await expect(mentorsApi.updateMine(update)).rejects.toThrow(/details were saved, but your name and photo were not/);
+  });
+});

@@ -11,7 +11,7 @@ import { FormField } from '@/components/common/FormField';
 import { TagInput } from '@/components/common/TagInput';
 import { VerifiedBadge } from '@/components/common/VerifiedBadge';
 import { INDUSTRIES } from '@/config/options';
-import { CURRENCY, MAX_BIO_LENGTH, MAX_EXPERIENCE_YEARS, MAX_HEADLINE_LENGTH, MAX_SKILLS } from '@/config/constants';
+import { CURRENCY, MAX_BIO_LENGTH, MAX_EXPERIENCE_YEARS, MAX_HEADLINE_LENGTH, MAX_SESSION_PRICE, MAX_SKILLS } from '@/config/constants';
 import { fieldAria } from '@/lib/fieldAria';
 import { formatPrice, sessionLengthLabel } from '@/lib/format';
 import { profileProgress, validateMentorProfile, type MentorProfileDraft } from '@/lib/profile';
@@ -227,6 +227,7 @@ export function MentorProfileForm({ mentor, email, publicPath, saving, onSave }:
                   type="number"
                   inputMode="numeric"
                   min={0}
+                  max={MAX_SESSION_PRICE}
                   step={100}
                   value={values.hourlyRate}
                   onChange={(e) => set({ hourlyRate: e.target.value })}

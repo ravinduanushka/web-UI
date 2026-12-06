@@ -32,6 +32,12 @@ export interface Session {
   mentorshipId?: string | null;
 }
 
+// the signed in person looking at a session, a mentor also has a profile id
+export interface SessionViewer {
+  userId: string;
+  mentorId?: string | null;
+}
+
 // what the student sends with a booking
 export interface BookingInput {
   slotId: string;
@@ -84,3 +90,17 @@ export interface Goal {
 }
 
 export type GoalInput = Omit<Goal, 'id'>;
+
+export type RescheduleRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+// a student's ask to move a confirmed session, only the mentor picks the new time
+export interface RescheduleRequest {
+  id: string;
+  sessionId: string;
+  note: string | null;
+  preferredSlotIds: string[];
+  status: RescheduleRequestStatus;
+  responseNote: string | null;
+  // the session that replaced this one once approved
+  newSessionId: string | null;
+}

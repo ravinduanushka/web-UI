@@ -50,3 +50,6 @@ export const paths = {
 // where each role lands after signing in
 export const homePathFor = (role: Role) =>
   ({ STUDENT: paths.student.home, MENTOR: paths.mentorArea.home, ADMIN: paths.admin.home })[role];
+
+// a new mentor first sets up the profile students will see
+export const afterOnboardingPathFor = (role: Role) => (role === 'MENTOR' ? paths.mentorArea.profile : homePathFor(role));

@@ -100,6 +100,12 @@ const toReview = (r: ReviewResponse): Review => ({
   text: r.comment ?? '',
 });
 
+// names which half of a two step save failed, keeping the server's reason
+const failedPart = (part: string) => (error: unknown): never => {
+  const reason = error instanceof Error ? error.message : 'Please try again.';
+  throw new Error(`${part} ${reason}`);
+};
+
 // 404 is an expected answer here, the screens show their not found state
 async function orNull<T>(request: Promise<T>) {
   try {
@@ -159,14 +165,16 @@ export const mentorsApi = {
     await api<VerificationResponse>('/api/mentors/me/verifications', { method: 'POST', body: { documentKey } });
   },
 
-  // name and photo are saved on the account, the rest on the mentor profile
-  updateMine: async ({ firstName, lastName, avatarUrl, hourlyRate, ...details }: MentorProfileUpdate) => {
-    const user = await accountApi.update({ firstName, lastName, avatarUrl });
+  // the mentor profile goes first because a new mentor's first save creates it,
+  // name and photo are then saved on the account
+  updateMine: async ({ firstName, lastName, avatarUrl, hourlyRate, industry, ...details }: MentorProfileUpdate) => {
     await api<MentorResponse>('/api/mentors/me', {
       method: 'PUT',
-      body: { ...details, hourlyRateCents: toCents(hourlyRate), currency: CURRENCY },
-    });
-    return user;
+      body: { ...details, ...(industry ? { industry } : {}), hourlyRateCents: toCents(hourlyRate), currency: CURRENCY },
+    }).catch(failedPart('Your professional details were not saved.'));
+    return accountApi
+      .update({ firstName, lastName, avatarUrl })
+      .catch(failedPart('Your professional details were saved, but your name and photo were not.'));
   },
 };
 
@@ -240,7 +248,7 @@ export function useUnsaveMentor() {
   });
 }
 
-export const useMyMentorProfile = () => useQuery({ queryKey: keys.myMentorProfile, queryFn: mentorsApi.mine });
+export const useMyMentorProfile = (enabled = true) => useQuery({ queryKey: keys.myMentorProfile, queryFn: mentorsApi.mine, enabled });
 
 export const useMyVerifications = () => useQuery({ queryKey: keys.myVerifications, queryFn: mentorsApi.myVerifications });
 
@@ -260,14 +268,13 @@ export function useUpdateMyMentorProfile() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: mentorsApi.updateMine,
-    // the header shows the account name and photo, the public pages show the profile
-    onSuccess: (user) => {
-      useSession.setState({ user });
-      return Promise.all([
+    onSuccess: (user) => useSession.setState({ user }),
+    // the profile may be saved even when the account half failed, so refresh either way
+    onSettled: () =>
+      Promise.all([
         client.invalidateQueries({ queryKey: keys.myMentorProfile }),
         client.invalidateQueries({ queryKey: ['mentors'] }),
         client.invalidateQueries({ queryKey: ['mentor'] }),
-      ]);
-    },
+      ]),
   });
 }

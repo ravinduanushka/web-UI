@@ -19,6 +19,7 @@ export default function StudentProfilePreviewPage() {
         <Link to={paths.student.profile}><ArrowLeft aria-hidden /> Back to edit profile</Link>
       </Button>
       <PageHeader
+        eyebrow="Preview"
         title="Your profile"
         description="This is how mentors see your saved profile."
         actions={

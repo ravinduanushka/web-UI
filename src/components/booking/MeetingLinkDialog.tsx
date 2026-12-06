@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input } from '@/components/ui/Input';
 import { FormField } from '@/components/common/FormField';
-import { isMeetingUrl } from '@/lib/sessions';
+import { isJoinableMeetingUrl } from '@/lib/sessions';
 
 interface MeetingLinkDialogProps {
   current: string;
@@ -13,15 +13,15 @@ interface MeetingLinkDialogProps {
   onSave: (url: string) => void;
 }
 
-// e.g. a Zoom or Google Meet link instead of the generated one, both sides see the change
+// replaces the generated link, both sides see the change; only Google Meet links can be joined
 export function MeetingLinkDialog({ current, saving, saveError, onClose, onSave }: MeetingLinkDialogProps) {
   const [url, setUrl] = useState(current);
   const [error, setError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!isMeetingUrl(url)) {
-      setError('Enter a full link starting with https://');
+    if (!isJoinableMeetingUrl(url)) {
+      setError('Enter a Google Meet link, e.g. https://meet.google.com/abc-defg-hij');
       return;
     }
     setError(null);

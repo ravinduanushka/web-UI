@@ -20,6 +20,7 @@ export default function SavedMentorsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="Bookmarks"
         title="Saved mentors"
         description={count !== undefined ? `${count} saved ${count === 1 ? 'mentor' : 'mentors'}` : 'Mentors you bookmarked to come back to'}
         actions={!!count && <Button asChild variant="secondary"><Link to={paths.student.mentors}><Search /> Find mentors</Link></Button>}

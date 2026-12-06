@@ -8,12 +8,14 @@ import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PersonRow } from '@/components/common/PersonRow';
 import { StatCard } from '@/components/common/StatCard';
+import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
 import { VerificationCard } from '@/components/mentor/VerificationCard';
 import { useSession } from '@/auth/session';
+import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { useMyMentorProfile, useMyVerifications, useSubmitVerification } from '@/data/mentors';
 import { useBookingRequests, useMentorSessions, useRespondToRequest } from '@/data/sessions';
 import { firstName, formatDate, formatSessionTime, formatTime } from '@/lib/format';
-import { isUpcoming, joinState, mentoredStudents, sortByStart } from '@/lib/sessions';
+import { awaitsPayment, isUpcoming, needsMentorAnswer, mentoredStudents, sortByStart } from '@/lib/sessions';
 import { paths } from '@/app/paths';
 
 // shows todays sessions and pending booking requests
@@ -25,21 +27,24 @@ export default function MentorDashboardPage() {
   const profile = useMyMentorProfile();
   const verifications = useMyVerifications();
   const submitVerification = useSubmitVerification();
+  const meeting = useMeetingJoin();
   const upcoming = sessions.data?.filter(isUpcoming);
+  const toAnswer = requests.data?.filter(needsMentorAnswer).length;
   const rating = profile.data && (profile.data.reviewCount > 0 ? profile.data.rating.toFixed(1) : 'No reviews');
   const needsVerification = profile.data && profile.data.verificationStatus !== 'APPROVED' && verifications.data;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Good to see you, ${firstName(user?.name ?? 'there')}`}
+        eyebrow="Overview"
+        title={<>Good to see you, <span className="text-coral">{firstName(user?.name ?? 'there')}</span></>}
         description={upcoming && `You have ${upcoming.length} upcoming ${upcoming.length === 1 ? 'session' : 'sessions'}.`}
         actions={<Button asChild><Link to={paths.mentorArea.availability}>Manage availability <ArrowRight /></Link></Button>}
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Upcoming sessions" value={upcoming?.length ?? '–'} className="animate-card-down [animation-delay:0.04s]" />
-        <StatCard label="Pending requests" value={requests.data?.length ?? '–'} className="animate-card-up [animation-delay:0.10s]" />
+        <StatCard label="Pending requests" value={toAnswer ?? '–'} className="animate-card-up [animation-delay:0.10s]" />
         <StatCard label="Students mentored" value={sessions.data ? mentoredStudents(sessions.data).length : '–'} className="animate-card-down [animation-delay:0.16s]" />
         <StatCard label="Average rating" value={rating ?? '–'} className="animate-card-up [animation-delay:0.22s]" />
       </div>
@@ -57,7 +62,7 @@ export default function MentorDashboardPage() {
         <Card>
           <CardHeader
             title="Upcoming sessions"
-            action={<Button asChild variant="ghost" size="sm"><Link to={paths.mentorArea.sessions}>See all</Link></Button>}
+            action={<Button asChild variant="ghost" size="sm" className="text-coral hover:text-coral-deep"><Link to={paths.mentorArea.sessions}>See all</Link></Button>}
           />
           <CardBody>
             <AsyncContent query={sessions} loading={<ListSkeleton rows={2} rowClassName="h-16" />}>
@@ -74,8 +79,8 @@ export default function MentorDashboardPage() {
                         detail={`${s.topic} · ${formatDate(s.startsAt)} · ${formatTime(s.startsAt)}`}
                         actions={
                           <>
-                            {joinState(s) === 'open' && s.meetingUrl && (
-                              <Button asChild size="sm"><a href={s.meetingUrl} target="_blank" rel="noreferrer">Join</a></Button>
+                            {meeting.canJoinNow(s) && (
+                              <JoinMeetingButton size="sm" url={s.meetingUrl} onJoin={() => meeting.onJoin(s)}>Join</JoinMeetingButton>
                             )}
                             <Button asChild size="sm" variant="secondary"><Link to={paths.mentorArea.session(s.id)}>Details</Link></Button>
                           </>
@@ -92,7 +97,7 @@ export default function MentorDashboardPage() {
         <Card>
           <CardHeader
             title="Booking requests"
-            action={!!requests.data?.length && <Badge tone="brand">{requests.data.length} pending</Badge>}
+            action={!!toAnswer && <Badge tone="brand">{toAnswer} to answer</Badge>}
           />
           <CardBody>
             <AsyncContent query={requests} loading={<ListSkeleton rows={1} rowClassName="h-16" />}>
@@ -109,10 +114,14 @@ export default function MentorDashboardPage() {
                           name={r.studentName}
                           detail={`${r.topic} · ${formatSessionTime(r.startsAt, r.endsAt)}`}
                           actions={
-                            <>
-                              <Button size="sm" variant="secondary" disabled={busy} onClick={() => respond.mutate({ requestId: r.id, accept: false })}>Decline</Button>
-                              <Button size="sm" loading={busy && respond.variables?.accept} disabled={busy} onClick={() => respond.mutate({ requestId: r.id, accept: true })}>Accept</Button>
-                            </>
+                            awaitsPayment(r) ? (
+                              <span className="text-xs text-ink-secondary">Waiting for payment, confirms on its own</span>
+                            ) : (
+                              <>
+                                <Button size="sm" variant="secondary" disabled={busy} onClick={() => respond.mutate({ requestId: r.id, accept: false })}>Decline</Button>
+                                <Button size="sm" loading={busy && respond.variables?.accept} disabled={busy} onClick={() => respond.mutate({ requestId: r.id, accept: true })}>Accept</Button>
+                              </>
+                            )
                           }
                         />
                       );

@@ -63,4 +63,16 @@ describe('sessionsApi changes', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ reason: 'Exam that day' });
     expect(fetchMock.mock.calls[1][1].body).toBeUndefined();
   });
+
+  it('starts the session through the session endpoint', async () => {
+    const fetchMock = respondWith({});
+    await sessionsApi.start('b1');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/bookings/b1/session/start');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+  });
+
+  it('keeps the meeting link the api sends', async () => {
+    respondWith(booking({ status: 'CONFIRMED', meetingUrl: 'https://meet.google.com/abc-defg-hij' }));
+    expect((await sessionsApi.get('b1')).meetingUrl).toBe('https://meet.google.com/abc-defg-hij');
+  });
 });

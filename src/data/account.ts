@@ -1,6 +1,6 @@
 import type { OnboardingDetails, Role, User } from '@/types';
 import { fileUrl } from '@/config/env';
-import { api, uploadFile } from './http';
+import { api, isApiError, uploadFile } from './http';
 
 // the signed in person's account
 
@@ -33,7 +33,13 @@ function profileBody(d: OnboardingDetails) {
   }
   return {
     path: '/api/mentors/me',
-    body: { title: d.title, organization: d.organization, industry: d.industry, experienceYears: d.experienceYears, bio: d.bio },
+    body: {
+      title: d.title,
+      organization: d.organization,
+      ...(d.industry ? { industry: d.industry } : {}),
+      experienceYears: d.experienceYears,
+      bio: d.bio,
+    },
   };
 }
 
@@ -44,6 +50,28 @@ export interface AccountUpdate {
   phone?: string;
   // a data url is a new photo to upload, null removes it, anything else keeps the saved one
   avatarUrl: string | null;
+}
+
+interface StudentDetailsResponse {
+  university: string | null;
+  faculty: string | null;
+  degree: string | null;
+}
+
+async function mentorProfileExists() {
+  try {
+    await api<unknown>('/api/mentors/me');
+    return true;
+  } catch (error) {
+    if (isApiError(error, 404)) return false;
+    throw error;
+  }
+}
+
+// register creates an empty student profile, so one without study details means onboarding stopped early
+async function studentDetailsSaved() {
+  const p = await api<StudentDetailsResponse>('/api/students/me/profile');
+  return Boolean(p.university || p.faculty || p.degree);
 }
 
 async function avatarKey(avatarUrl: string | null, currentKey: string | null) {
@@ -75,6 +103,10 @@ export const accountApi = {
 
   register: ({ role, firstName, lastName }: Pick<OnboardingDetails, 'role' | 'firstName' | 'lastName'>) =>
     api<UserResponse>('/api/users/register', { method: 'POST', body: { role, firstName: firstName.trim(), lastName: lastName.trim() } }).then(toUser),
+
+  // false when the account exists but the onboarding details step was never saved
+  hasOnboardingDetails: (role: Role) =>
+    role === 'MENTOR' ? mentorProfileExists() : role === 'STUDENT' ? studentDetailsSaved() : Promise.resolve(true),
 
   saveOnboardingDetails: (details: OnboardingDetails) => {
     const { path, body } = profileBody(details);

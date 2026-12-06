@@ -250,3 +250,14 @@
 .animate-float-b {
   animation: floatA 7.5s ease-in-out 1s infinite;
 }
+
+/* Roadmap card: dashes march along the path while hovered */
+@keyframes dashMove {
+  to {
+    stroke-dashoffset: -44;
+  }
+}
+
+.animate-dash {
+  animation: dashMove 1.2s linear infinite;
+}

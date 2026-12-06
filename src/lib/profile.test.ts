@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STUDENT_PROFILE } from '@/test/fixtures';
+import { MAX_SESSION_PRICE } from '@/config/constants';
 import type { ExperienceEntry } from '@/types';
 import {
   documentError,
@@ -126,5 +127,10 @@ describe('profile validation', () => {
   it('flags missing mentor details, empty skills and bad numbers', () => {
     const errors = validateMentorProfile({ ...mentor, title: '', skills: [], experienceYears: '80', hourlyRate: '' });
     expect(Object.keys(errors).sort()).toEqual(['experienceYears', 'hourlyRate', 'skills', 'title']);
+  });
+
+  it('caps the session price', () => {
+    expect(validateMentorProfile({ ...mentor, hourlyRate: String(MAX_SESSION_PRICE) })).toEqual({});
+    expect(validateMentorProfile({ ...mentor, hourlyRate: String(MAX_SESSION_PRICE + 1) }).hourlyRate).toMatch(/up to/);
   });
 });

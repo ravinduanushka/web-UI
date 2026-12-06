@@ -14,7 +14,7 @@ export function RatingStars({ rating, reviewCount, size = 'sm' }: RatingStarsPro
     <span className="inline-flex items-center gap-1.5">
       <span className="inline-flex gap-0.5" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
-          <Star key={i} className={cn(starSize, i < Math.round(rating) ? 'fill-brand text-brand' : 'text-line-strong')} />
+          <Star key={i} className={cn(starSize, i < Math.round(rating) ? 'fill-coral text-coral' : 'text-line-strong')} />
         ))}
       </span>
       <span className="text-xs text-ink-secondary">

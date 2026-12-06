@@ -20,13 +20,15 @@ interface RescheduleDialogProps {
   saveError?: string | null;
   // tells the other side what happens after the move
   notice?: string;
+  // what the student asked for, shown above the times
+  request?: { note: string | null };
   onClose: () => void;
   onConfirm: (slot: Slot) => void;
   now?: Date;
 }
 
-// moves an upcoming session to another free slot of the same mentor
-export function RescheduleDialog({ session, withName, slots, saving, saveError, notice, onClose, onConfirm, now = new Date() }: RescheduleDialogProps) {
+// the mentor moves an upcoming session to another of their free slots
+export function RescheduleDialog({ session, withName, slots, saving, saveError, notice, request, onClose, onConfirm, now = new Date() }: RescheduleDialogProps) {
   const [selected, setSelected] = useState<Slot | null>(null);
   const locked = isInsideChangeWindow(session.startsAt, now);
   const current = Date.parse(session.startsAt);
@@ -35,7 +37,7 @@ export function RescheduleDialog({ session, withName, slots, saving, saveError, 
     <Dialog
       open
       onClose={onClose}
-      title="Change the time"
+      title="Choose a new time"
       description={`With ${withName} · currently ${formatSessionTime(session.startsAt, session.endsAt)}`}
       className="max-w-xl"
       footer={
@@ -44,7 +46,7 @@ export function RescheduleDialog({ session, withName, slots, saving, saveError, 
         ) : (
           <>
             <Button variant="secondary" onClick={onClose} disabled={saving}>Keep current time</Button>
-            <Button disabled={!selected} loading={saving} onClick={() => selected && onConfirm(selected)}>Move session</Button>
+            <Button disabled={!selected} loading={saving} onClick={() => selected && onConfirm(selected)}>Confirm new time</Button>
           </>
         )
       }
@@ -59,6 +61,7 @@ export function RescheduleDialog({ session, withName, slots, saving, saveError, 
           <p className="mb-3 text-sm text-ink-secondary">
             Pick a new time. Sessions can be moved up to {CANCELLATION_WINDOW_HOURS} hours before they start. {notice}
           </p>
+          {request?.note && <p className="mb-3 rounded-xl bg-surface-subtle p-3 text-sm text-ink">“{request.note}”</p>}
           <AsyncContent query={slots} loading={<ListSkeleton rows={2} rowClassName="h-14" />}>
             {(list) => (
               <SlotPicker

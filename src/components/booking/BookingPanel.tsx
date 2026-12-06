@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, CheckCircle2 } from 'lucide-react';
+import { Calendar, CheckCircle2, CreditCard } from 'lucide-react';
 import type { Mentor, Slot } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { FormField } from '@/components/common/FormField';
 import { useDisclosure } from '@/hooks/useDisclosure';
+import { isApiError } from '@/data/http';
 import { BOOKING_TOPIC_MAX_LENGTH, CANCELLATION_WINDOW_HOURS, MENTOR_RESPONSE_HOURS } from '@/config/constants';
 import { formatPrice, formatSessionTime, sessionLengthLabel } from '@/lib/format';
 import { SlotPicker } from './SlotPicker';
@@ -17,20 +18,45 @@ interface BookingPanelProps {
   slots: Slot[];
   // the panel manages its own progress success and failure states around this call
   onBook: (slot: Slot, topic: string) => Promise<unknown>;
+  // optional PayHere checkout handler for paid sessions
+  onPayWithPayhere?: (slot: Slot, topic: string) => Promise<unknown>;
   // replaces the book button when the viewer cannot book, e.g. signed out or not a student
   blocked?: ReactNode;
   // where the booked session can be followed
   sessionsHref?: string;
+  // the time a mentor invited the student to, chosen up front
+  invitedSlotId?: string | null;
+  // called when the server says the chosen time was taken, so the slots can be reloaded
+  onSlotTaken?: () => void;
   now?: Date;
 }
 
+const SLOT_TAKEN_MESSAGE = 'This time slot has already been booked.';
+
 // day, then time, then review with a topic, then confirm, then result
-export function BookingPanel({ mentor, slots, onBook, blocked, sessionsHref, now }: BookingPanelProps) {
-  const [selected, setSelected] = useState<Slot | null>(null);
+export function BookingPanel({ mentor, slots, onBook, onPayWithPayhere, blocked, sessionsHref, invitedSlotId, onSlotTaken, now }: BookingPanelProps) {
+  const invited = invitedSlotId ? slots.find((s) => s.id === invitedSlotId && s.status === 'AVAILABLE') ?? null : null;
+  const [selected, setSelected] = useState<Slot | null>(invited);
   const [topic, setTopic] = useState('');
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'paying' | 'sent' | 'failed' | 'taken'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
   const review = useDisclosure();
+  // a paid session is booked by paying, which confirms it without the mentor accepting
+  const paid = !!onPayWithPayhere && mentor.hourlyRate > 0;
+
+  // a 409 means another student took the time first
+  function handleFailure(error: unknown) {
+    if (isApiError(error, 409)) {
+      setFailure(error.message || SLOT_TAKEN_MESSAGE);
+      setStatus('taken');
+      setSelected(null);
+      review.close();
+      onSlotTaken?.();
+      return;
+    }
+    setFailure(error instanceof Error ? error.message : null);
+    setStatus('failed');
+  }
 
   async function confirm() {
     if (!selected) return;
@@ -42,8 +68,18 @@ export function BookingPanel({ mentor, slots, onBook, blocked, sessionsHref, now
       setTopic('');
       review.close();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : null);
-      setStatus('failed');
+      handleFailure(error);
+    }
+  }
+
+  async function payWithPayhere() {
+    if (!selected || !onPayWithPayhere) return;
+    setStatus('paying');
+    setFailure(null);
+    try {
+      await onPayWithPayhere(selected, topic);
+    } catch (error) {
+      handleFailure(error);
     }
   }
 
@@ -59,6 +95,20 @@ export function BookingPanel({ mentor, slots, onBook, blocked, sessionsHref, now
               {sessionsHref && <> <Link to={sessionsHref} className="font-semibold underline">Follow it in My sessions</Link>.</>}
             </p>
           </div>
+        )}
+
+        {invitedSlotId && status === 'idle' && (
+          <p className="mb-4 rounded-xl bg-brand-soft p-3 text-sm text-ink">
+            {invited
+              ? `${mentor.name} invited you to the time selected below. Review it and ${paid ? 'pay to confirm it' : 'send the request'}.`
+              : `The time ${mentor.name} invited you to is no longer free. Pick another time or message ${mentor.name}.`}
+          </p>
+        )}
+
+        {status === 'taken' && (
+          <p role="alert" className="mb-4 rounded-xl bg-accent-soft p-3 text-sm text-accent">
+            {failure || SLOT_TAKEN_MESSAGE} Please pick another time.
+          </p>
         )}
 
         <SlotPicker
@@ -84,11 +134,15 @@ export function BookingPanel({ mentor, slots, onBook, blocked, sessionsHref, now
       <ConfirmDialog
         open={review.isOpen}
         onClose={review.close}
-        onConfirm={confirm}
-        loading={status === 'sending'}
+        onConfirm={paid ? payWithPayhere : confirm}
+        loading={status === 'sending' || status === 'paying'}
         title="Confirm your booking"
-        confirmLabel="Send request"
-        description={`You can withdraw the request any time before ${mentor.name} accepts. After that, changes are possible up to ${CANCELLATION_WINDOW_HOURS} hours before the start.`}
+        confirmLabel={paid ? `Pay ${formatPrice(mentor.hourlyRate)} with PayHere` : 'Send request'}
+        description={
+          paid
+            ? `Your session is confirmed as soon as the payment goes through, and you and ${mentor.name} both see the meeting link and time straight away.`
+            : `You can withdraw the request any time before ${mentor.name} accepts. After that, changes are possible up to ${CANCELLATION_WINDOW_HOURS} hours before the start.`
+        }
       >
         {selected && (
           <dl className="space-y-2 rounded-xl bg-surface-subtle p-4 text-sm">
@@ -109,6 +163,12 @@ export function BookingPanel({ mentor, slots, onBook, blocked, sessionsHref, now
             />
           </FormField>
         </div>
+        {paid && (
+          <p className="mt-4 flex items-start gap-2 rounded-xl bg-surface-subtle p-3 text-xs text-ink-secondary">
+            <CreditCard className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            Refund policy: full refund if you cancel at least {CANCELLATION_WINDOW_HOURS} hours before the session starts.
+          </p>
+        )}
         {status === 'failed' && (
           <p role="alert" className="mt-3 text-sm text-accent">The booking could not be sent. {failure || 'Please try again.'}</p>
         )}

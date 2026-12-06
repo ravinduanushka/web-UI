@@ -40,7 +40,7 @@ export default function CareerGoalsPage() {
 
   return (
     <div>
-      <PageHeader title="Career goals" description="Set goals, track progress and share them with your mentors" actions={addButton} />
+      <PageHeader eyebrow="Your plan" title="Career goals" description="Set goals, track progress and share them with your mentors" actions={addButton} />
 
       <AsyncContent query={goals} loading={<ListSkeleton rows={3} rowClassName="h-40" />}>
         {(list) =>
