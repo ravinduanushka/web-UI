@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   ci:
-    name: Lint, test and build
+    # Keep this name as "ci": the branch protection rule on dev requires a check called "ci"
+    name: ci
     runs-on: ubuntu-latest
 
     steps:
