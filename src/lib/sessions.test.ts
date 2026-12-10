@@ -12,9 +12,11 @@ import {
   canCancel,
   canJoin,
   isInsideChangeWindow,
+  isInLinkWindow,
   isJoinableMeetingUrl,
   isSessionMentor,
   joinState,
+  meetingUrlError,
   mentoredStudents,
   needsMentorAnswer,
   nextSessionWith,
@@ -86,8 +88,10 @@ describe('session actions', () => {
     startsAt: hoursFromNow(startHours), endsAt: hoursFromNow(startHours + 1),
   });
 
-  it('opens the meeting link shortly before the start and closes it after the end', () => {
+  it('reveals the meeting link one hour before the start and closes it after the end', () => {
     expect(joinState(session('CONFIRMED', 2), now)).toBe('early');
+    expect(joinState(session('CONFIRMED', 1.01), now)).toBe('early');
+    expect(joinState(session('CONFIRMED', 1), now)).toBe('open');
     expect(joinState(session('CONFIRMED', 0.2), now)).toBe('open');
     expect(joinState(session('CONFIRMED', -0.5), now)).toBe('open');
     expect(joinState(session('CONFIRMED', -2), now)).toBe('ended');
@@ -96,18 +100,24 @@ describe('session actions', () => {
     expect(joinState(session('COMPLETED', -2), now)).toBe('unavailable');
   });
 
-  it('says the link is being created while a confirmed session has none', () => {
-    expect(joinState(session('CONFIRMED', 0.2, null), now)).toBe('preparing');
-    expect(joinState(session('CONFIRMED', 5, null), now)).toBe('preparing');
+  it('treats a hidden link before the reveal as expected and a missing one after it as missing', () => {
+    expect(joinState(session('CONFIRMED', 5, null), now)).toBe('early');
+    expect(joinState(session('CONFIRMED', 0.2, null), now)).toBe('missing');
     expect(joinState(session('CONFIRMED', -2, null), now)).toBe('ended');
   });
 
-  it('only treats links on an allowed meeting host as joinable', () => {
-    expect(joinState(session('CONFIRMED', 0.2, 'https://meet.jit.si/mentorconnect-1'), now)).toBe('open');
-    expect(joinState(session('CONFIRMED', 0.2, 'https://meet.google.com.evil.example/abc'), now)).toBe('invalid');
-    expect(joinState(session('CONFIRMED', 0.2, 'https://zoom.us/j/123'), now)).toBe('invalid');
+  it('accepts any https meeting service but never an unsafe link', () => {
+    expect(joinState(session('CONFIRMED', 0.2, 'https://us02web.zoom.us/j/123'), now)).toBe('open');
     expect(joinState(session('CONFIRMED', 0.2, 'not a link'), now)).toBe('invalid');
     expect(joinState(session('CONFIRMED', 0.2, 'http://meet.google.com/abc-defg-hij'), now)).toBe('invalid');
+  });
+
+  it('finds sessions whose student already has the link', () => {
+    expect(isInLinkWindow(session('CONFIRMED', 0.5), now)).toBe(true);
+    expect(isInLinkWindow(session('CONFIRMED', -0.5), now)).toBe(true);
+    expect(isInLinkWindow(session('CONFIRMED', 3), now)).toBe(false);
+    expect(isInLinkWindow(session('CONFIRMED', -2), now)).toBe(false);
+    expect(isInLinkWindow(session('CANCELLED', 0.5), now)).toBe(false);
   });
 
   it('only lets the mentor and the student of the booking join', () => {
@@ -141,18 +151,31 @@ describe('session actions', () => {
 });
 
 describe('isJoinableMeetingUrl', () => {
-  it('accepts a Google Meet room', () => {
+  it('accepts https links on any meeting service', () => {
     expect(isJoinableMeetingUrl('https://meet.google.com/abc-defg-hij')).toBe(true);
-    expect(isJoinableMeetingUrl('  https://meet.google.com/abc-defg-hij  ')).toBe(true);
+    expect(isJoinableMeetingUrl('  https://zoom.us/j/1  ')).toBe(true);
+    expect(isJoinableMeetingUrl('https://teams.microsoft.com/l/meetup-join/abc')).toBe(true);
   });
 
-  it('rejects other hosts, look alikes, the bare host and empty values', () => {
-    expect(isJoinableMeetingUrl('https://zoom.us/j/1')).toBe(false);
-    expect(isJoinableMeetingUrl('https://meet.google.com.evil.example/abc')).toBe(false);
-    expect(isJoinableMeetingUrl('https://meet.google.com/')).toBe(false);
+  it('rejects unsafe, incomplete and empty values', () => {
+    expect(isJoinableMeetingUrl('http://zoom.us/j/1')).toBe(false);
     expect(isJoinableMeetingUrl('javascript:alert(1)')).toBe(false);
+    expect(isJoinableMeetingUrl('https://user:pass@zoom.us/j/1')).toBe(false);
+    expect(isJoinableMeetingUrl('https://localhost/room')).toBe(false);
     expect(isJoinableMeetingUrl(null)).toBe(false);
     expect(isJoinableMeetingUrl('')).toBe(false);
+  });
+});
+
+describe('meetingUrlError', () => {
+  it('allows an empty value to clear the link', () => {
+    expect(meetingUrlError('  ')).toBeNull();
+  });
+
+  it('explains what is wrong with the link', () => {
+    expect(meetingUrlError('meet.google.com/abc')).toMatch(/https:\/\//);
+    expect(meetingUrlError(`https://zoom.us/${'a'.repeat(600)}`)).toMatch(/under/);
+    expect(meetingUrlError('https://zoom.us/j/1')).toBeNull();
   });
 });
 
@@ -201,9 +224,11 @@ describe('paid sessions', () => {
     expect(sessionPollInterval(base, { awaitingPayment: false, checks: 1 })).toBe(false);
   });
 
-  it('keeps checking a confirmed session until its meeting link exists', () => {
+  it('keeps checking a confirmed session until its meeting link arrives', () => {
     const confirmed = { ...base, status: 'CONFIRMED' as const };
-    expect(sessionPollInterval(confirmed, { awaitingPayment: true, checks: 1 })).toBe(MEETING_LINK_POLL_MS);
-    expect(sessionPollInterval({ ...confirmed, meetingUrl: 'https://meet.google.com/abc-defg-hij' }, { awaitingPayment: true, checks: 1 })).toBe(false);
+    const before = new Date('2026-11-05T08:00:00Z');
+    expect(sessionPollInterval(confirmed, { awaitingPayment: true, checks: 1 }, before)).toBe(MEETING_LINK_POLL_MS);
+    expect(sessionPollInterval({ ...confirmed, meetingUrl: 'https://meet.google.com/abc-defg-hij' }, { awaitingPayment: true, checks: 1 }, before)).toBe(false);
+    expect(sessionPollInterval(confirmed, { awaitingPayment: false, checks: 1 }, new Date('2026-11-05T12:00:00Z'))).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import type { MentorFilterValues, Role } from '@/types';
+import type { AdminListFilters, AdminRange, MentorFilterValues, Role } from '@/types';
 
 // centralised cache keys so mutations can invalidate by shared prefix
 export const keys = {
@@ -18,10 +18,19 @@ export const keys = {
   studentProfile: ['profile', 'student'] as const,
   myMentorProfile: ['profile', 'mentor'] as const,
   myVerifications: ['profile', 'mentor', 'verifications'] as const,
+  myMeetingLink: ['profile', 'mentor', 'meetingLink'] as const,
   adminStats: ['admin', 'stats'] as const,
   applications: ['admin', 'applications'] as const,
   reports: ['admin', 'reports'] as const,
   users: ['admin', 'users'] as const,
+  adminAnalytics: (range: AdminRange) => ['admin', 'analytics', range] as const,
+  adminUser: (userId: string) => ['admin', 'user', userId] as const,
+  adminBookings: (filters: AdminListFilters) => ['admin', 'bookings', filters] as const,
+  adminPayments: (filters: AdminListFilters) => ['admin', 'payments', filters] as const,
+  adminRefunds: ['admin', 'refunds'] as const,
+  adminActivity: (filters: AdminListFilters) => ['admin', 'activity', filters] as const,
+  adminConversations: (userId: string | null) => ['admin', 'conversations', userId] as const,
+  adminMessages: (conversationId: string) => ['admin', 'messages', conversationId] as const,
   savedMentors: ['savedMentors'] as const,
   conversations: (userId: string) => ['conversations', userId] as const,
   messages: (conversationId: string) => ['messages', conversationId] as const,

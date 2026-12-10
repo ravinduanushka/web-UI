@@ -1,4 +1,4 @@
-import type { LanguageLevel, MentorshipFrequency, Role, SessionTaskType, WorkArrangement, WorkType } from '@/types';
+import type { AdminRange, LanguageLevel, MentorshipFrequency, Role, SessionTaskType, WorkArrangement, WorkType } from '@/types';
 
 // static reference lists for selects and filters, may come from the API later
 
@@ -97,3 +97,41 @@ export const SESSION_TASK_LABELS: Record<SessionTaskType, { label: string; plura
   TARGET: { label: 'Target', plural: 'Targets', hint: 'Something measurable to reach' },
   GOAL: { label: 'Goal', plural: 'Goals', hint: 'The bigger outcome this session works towards' },
 };
+
+export const ADMIN_RANGE_OPTIONS: readonly { value: AdminRange; label: string }[] = [
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: '90d', label: 'Last 90 days' },
+  { value: '12m', label: 'Last 12 months' },
+];
+
+// actions the api writes to the activity log, anything else is shown in plain words
+export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
+  LOGIN: 'Signed in',
+  REGISTER: 'Created an account',
+  PROFILE_UPDATED: 'Updated their profile',
+  BOOKING_CREATED: 'Requested a session',
+  BOOKING_ACCEPTED: 'Accepted a session',
+  BOOKING_DECLINED: 'Declined a session',
+  BOOKING_CANCELLED: 'Cancelled a session',
+  BOOKING_RESCHEDULED: 'Rescheduled a session',
+  SESSION_STARTED: 'Started a session',
+  SESSION_COMPLETED: 'Completed a session',
+  PAYMENT_PAID: 'Paid for a session',
+  PAYMENT_FAILED: 'Payment failed',
+  REFUND_REQUESTED: 'Requested a refund',
+  REFUND_APPROVED: 'Refund approved',
+  REFUND_REJECTED: 'Refund rejected',
+  ACCOUNT_SUSPENDED: 'Account suspended',
+  ACCOUNT_REACTIVATED: 'Account reactivated',
+  VERIFICATION_SUBMITTED: 'Sent a verification document',
+  VERIFICATION_DECIDED: 'Verification decided',
+};
+
+export const ACTIVITY_ACTION_FILTERS = [
+  { value: 'ALL', label: 'All activity' },
+  { value: 'LOGIN', label: 'Sign-ins only' },
+  { value: 'BOOKING', label: 'Sessions' },
+  { value: 'PAYMENT', label: 'Payments and refunds' },
+  { value: 'ACCOUNT', label: 'Account changes' },
+] as const;

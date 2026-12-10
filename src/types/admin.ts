@@ -46,6 +46,8 @@ export interface ManagedUser {
   status: AccountStatus;
   // ISO date yyyy-mm-dd
   joinedAt: string;
+  // ISO-8601, null when never seen or not reported by the api yet
+  lastLoginAt: string | null;
 }
 
 export interface AdminStats {
@@ -53,4 +55,203 @@ export interface AdminStats {
   mentors: string;
   bookings: string;
   revenue: string;
+}
+
+export type AdminRange = '7d' | '30d' | '90d' | '12m';
+
+export interface AnalyticsTotals {
+  students: number;
+  mentors: number;
+  approvedMentors: number;
+  pendingVerifications: number;
+  suspendedUsers: number;
+  bookings: number;
+  completedSessions: number;
+  cancelledBookings: number;
+  noShows: number;
+  revenue: number;
+  refunded: number;
+  pendingRefunds: number;
+  activeUsers: number;
+  logins: number;
+  averageRating: number | null;
+}
+
+// one bucket of the chosen interval, period is the bucket's first day
+export interface AnalyticsPoint {
+  period: string;
+  newStudents: number;
+  newMentors: number;
+  bookings: number;
+  completedSessions: number;
+  cancelledBookings: number;
+  revenue: number;
+  logins: number;
+}
+
+export interface TopMentor {
+  mentorId: string;
+  userId: string;
+  name: string;
+  completedSessions: number;
+  revenue: number;
+  rating: number;
+  ratingCount: number;
+}
+
+export interface AdminAnalytics {
+  interval: 'DAY' | 'WEEK' | 'MONTH';
+  totals: AnalyticsTotals;
+  series: AnalyticsPoint[];
+  topMentors: TopMentor[];
+}
+
+// every booking status, including the ones students and mentors never see
+export type AdminBookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'RESCHEDULED' | 'NO_SHOW';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+export type RefundStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REJECTED';
+
+export interface AdminBooking {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  mentorUserId: string;
+  mentorName: string;
+  mentorEmail: string;
+  startsAt: string;
+  endsAt: string;
+  topic: string;
+  status: AdminBookingStatus;
+  price: number;
+  cancellationReason: string | null;
+  meetingProvider: string | null;
+  // when the call actually started and ended
+  actualStart: string | null;
+  actualEnd: string | null;
+  paymentStatus: PaymentStatus | null;
+  createdAt: string;
+}
+
+export interface AdminRefund {
+  id: string;
+  paymentId: string;
+  bookingId: string;
+  studentId: string;
+  amount: number;
+  reason: string | null;
+  adminNote: string | null;
+  status: RefundStatus;
+  createdAt: string;
+  processedAt: string | null;
+}
+
+export interface AdminPayment {
+  id: string;
+  bookingId: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  mentorName: string;
+  amount: number;
+  provider: string;
+  transactionId: string | null;
+  status: PaymentStatus;
+  paidAt: string | null;
+  createdAt: string;
+  refund: Pick<AdminRefund, 'id' | 'status' | 'amount'> | null;
+}
+
+export interface ActivityEntry {
+  id: string;
+  userId: string | null;
+  userName: string;
+  userEmail: string | null;
+  role: Role | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+// a page from a list the api pages on the server, total tells whether anything was left out
+export interface AdminList<T> {
+  items: T[];
+  total: number;
+}
+
+export interface AdminChatParticipant {
+  id: string;
+  name: string;
+  role: Role | null;
+  email: string | null;
+}
+
+// any conversation on the platform, read only for the admin
+export interface AdminConversation {
+  id: string;
+  participants: AdminChatParticipant[];
+  lastMessage: { text: string; sentAt: string } | null;
+  messageCount: number;
+  createdAt: string;
+}
+
+export interface AdminChatMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  attachmentKey: string | null;
+  sentAt: string;
+  readAt: string | null;
+}
+
+export interface AdminListFilters {
+  range: AdminRange;
+  status?: string;
+  userId?: string;
+  action?: string;
+}
+
+export interface AdminUserDetail {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  avatarUrl: string | null;
+  role: Role;
+  status: AccountStatus;
+  joinedAt: string;
+  lastLoginAt: string | null;
+  loginCount: number;
+  student: {
+    university: string | null;
+    faculty: string | null;
+    degree: string | null;
+    academicYear: number | null;
+    bio: string | null;
+    interests: string[];
+  } | null;
+  mentor: {
+    profileId: string;
+    title: string | null;
+    organization: string | null;
+    industry: string | null;
+    bio: string | null;
+    experienceYears: number;
+    hourlyRate: number;
+    rating: number;
+    ratingCount: number;
+    verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+    meetingUrl: string | null;
+  } | null;
+  stats: {
+    bookings: number;
+    completedSessions: number;
+    cancelledBookings: number;
+    noShows: number;
+    // paid by a student or earned by a mentor
+    amount: number;
+  };
 }

@@ -37,13 +37,20 @@ export const paths = {
     messages: '/mentor/messages',
     conversation: (id: string) => `/mentor/messages?c=${encodeURIComponent(id)}`,
     profile: '/mentor/profile',
+    meetingLink: '/mentor/profile#meeting-link',
   },
 
   admin: {
     home: '/admin',
     verification: '/admin/verification',
     users: '/admin/users',
+    user: (id: string) => `/admin/users/${id}`,
+    sessions: '/admin/sessions',
+    payments: '/admin/payments',
+    activity: '/admin/activity',
     reports: '/admin/reports',
+    messages: '/admin/messages',
+    userMessages: (userId: string) => `/admin/messages?userId=${encodeURIComponent(userId)}`,
   },
 } as const;
 

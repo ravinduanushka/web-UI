@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BookingInput, Session, SessionReviewInput, SessionStatus } from '@/types';
 import { fromCents } from '@/lib/format';
-import { sessionPollInterval } from '@/lib/sessions';
+import { awaitsMeetingLink, sessionPollInterval } from '@/lib/sessions';
+import { MEETING_LINK_POLL_MS } from '@/config/constants';
 import { api, listAll } from './http';
 import { keys } from './keys';
 
@@ -74,9 +75,8 @@ export const sessionsApi = {
   book: ({ slotId, topic }: BookingInput) =>
     api<BookingResponse>('/api/bookings', { method: 'POST', body: { slotId, topic: topic.trim() || undefined } }).then(toSession),
 
-  // proposed endpoint, feature meetingLinkEdit
-  updateMeetingLink: ({ sessionId, meetingUrl }: { sessionId: string; meetingUrl: string }) =>
-    api<unknown>(`/api/bookings/${sessionId}/session`, { method: 'PUT', body: { meetingUrl: meetingUrl.trim() } }),
+  reschedule: ({ sessionId, slotId }: { sessionId: string; slotId: string }) =>
+    api<BookingResponse>(`/api/bookings/${sessionId}/reschedule`, { method: 'POST', body: { slotId } }).then(toSession),
 
   // mentor only, records that the meeting began; the api refuses a second start or one too early
   start: (sessionId: string) => api<unknown>(`/api/bookings/${sessionId}/session/start`, { method: 'POST' }),
@@ -94,9 +94,11 @@ export const useMySessions = (role: 'STUDENT' | 'MENTOR') =>
   useQuery<Session[]>({
     queryKey: role === 'STUDENT' ? keys.studentSessions : keys.mentorSessions,
     queryFn: role === 'STUDENT' ? sessionsApi.forStudent : sessionsApi.forMentor,
+    // picks up a link that is revealed or added while the list is open
+    refetchInterval: (query) => (query.state.data?.some((s) => awaitsMeetingLink(s)) ? MEETING_LINK_POLL_MS : false),
   });
 export const useBookingRequests = () => useQuery({ queryKey: keys.bookingRequests, queryFn: sessionsApi.requests });
-// re-checks while the backend still has to confirm the payment or create the meeting link
+// re-checks while the backend still has to confirm the payment or the student waits for the meeting link
 export const useSessionDetails = (sessionId: string, { awaitingPayment = false } = {}) =>
   useQuery({
     queryKey: keys.session(sessionId),
@@ -129,7 +131,7 @@ function useBookingMutation<T, R>(mutationFn: (input: T) => Promise<R>, extraKey
 export const useCancelSession = () => useBookingMutation(sessionsApi.cancel);
 export const useRespondToRequest = () => useBookingMutation(sessionsApi.respondToRequest);
 export const useBookSession = () => useBookingMutation(sessionsApi.book);
-export const useUpdateMeetingLink = () => useBookingMutation(sessionsApi.updateMeetingLink);
+export const useRescheduleSession = () => useBookingMutation(sessionsApi.reschedule);
 export const useCompleteSession = () => useBookingMutation(sessionsApi.complete);
 // nothing on screen depends on the start, so nothing is refreshed
 export const useStartSession = () => useMutation({ mutationFn: sessionsApi.start });

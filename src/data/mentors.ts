@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
-import type { Mentor, MentorFilterValues, MentorProfileUpdate, ProfileExtras, Review, Slot, SlotStatus, Verification, VerificationStatus } from '@/types';
+import type { MeetingLink, Mentor, MentorFilterValues, MentorProfileUpdate, ProfileExtras, Review, Slot, SlotStatus, Verification, VerificationStatus } from '@/types';
 import { CURRENCY } from '@/config/constants';
 import { fileUrl } from '@/config/env';
 import { useSession } from '@/auth/session';
@@ -107,6 +107,13 @@ const failedPart = (part: string) => (error: unknown): never => {
 };
 
 // 404 is an expected answer here, the screens show their not found state
+interface MeetingLinkResponse {
+  meetingUrl: string | null;
+  updatedAt: string | null;
+}
+
+const toMeetingLink = (r: MeetingLinkResponse): MeetingLink => ({ url: r.meetingUrl, updatedAt: r.updatedAt });
+
 async function orNull<T>(request: Promise<T>) {
   try {
     return await request;
@@ -164,6 +171,13 @@ export const mentorsApi = {
     const documentKey = await uploadFile('/api/mentors/me/verification-upload-url', file);
     await api<VerificationResponse>('/api/mentors/me/verifications', { method: 'POST', body: { documentKey } });
   },
+
+  meetingLink: () =>
+    api<MeetingLinkResponse>('/api/mentors/me/meeting-link').then(toMeetingLink),
+
+  // the api alerts students whose session is within the reveal window
+  updateMeetingLink: (url: string | null) =>
+    api<MeetingLinkResponse>('/api/mentors/me/meeting-link', { method: 'PUT', body: { meetingUrl: url?.trim() || null } }).then(toMeetingLink),
 
   // the mentor profile goes first because a new mentor's first save creates it,
   // name and photo are then saved on the account
@@ -261,6 +275,24 @@ export function useSubmitVerification() {
         client.invalidateQueries({ queryKey: keys.myMentorProfile }),
         client.invalidateQueries({ queryKey: keys.myVerifications }),
       ]),
+  });
+}
+
+export const useMyMeetingLink = (enabled = true) =>
+  useQuery({ queryKey: keys.myMeetingLink, queryFn: mentorsApi.meetingLink, enabled });
+
+// sessions show the mentor's current link, so they refresh too
+export function useUpdateMyMeetingLink() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: mentorsApi.updateMeetingLink,
+    onSuccess: (link) => {
+      client.setQueryData(keys.myMeetingLink, link);
+      return Promise.all([
+        client.invalidateQueries({ queryKey: ['sessions'] }),
+        client.invalidateQueries({ queryKey: ['session'] }),
+      ]);
+    },
   });
 }
 
