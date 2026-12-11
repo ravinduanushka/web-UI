@@ -8,6 +8,7 @@ const TOPIC_BY_PREFIX: [string, NotificationTopic][] = [
   ['SESSION_', 'session'],
   ['MEETING_', 'session'],
   ['MENTORSHIP_', 'mentorship'],
+  ['PROGRAM_', 'mentorship'],
   ['VERIFICATION_', 'verification'],
   ['MESSAGE_', 'message'],
 ];
