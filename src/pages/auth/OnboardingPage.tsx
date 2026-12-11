@@ -8,6 +8,7 @@ import { LoadingState } from '@/components/common/LoadingState';
 import { MentorDetailsFields, NameFields, StudentDetailsFields } from '@/components/auth/DetailsFields';
 import { RoleChoice } from '@/components/auth/RoleChoice';
 import { readSignupRole, useSession } from '@/auth/session';
+import { isFeatureOn } from '@/config/features';
 import { afterOnboardingPathFor, homePathFor, paths } from '@/app/paths';
 import { firstName } from '@/lib/format';
 import { hasErrors } from '@/lib/profile';
@@ -94,7 +95,7 @@ export default function OnboardingPage() {
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <fieldset disabled={saving} className="space-y-4">
               {needsName && <NameFields errors={errors} />}
-              {activeRole === 'STUDENT' ? <StudentDetailsFields errors={errors} /> : <MentorDetailsFields errors={errors} />}
+              {activeRole === 'STUDENT' ? <StudentDetailsFields errors={errors} /> : <MentorDetailsFields errors={errors} askMeetingLink={isFeatureOn('mentorMeetingLink')} />}
             </fieldset>
             {error && (
               <p role="alert" className="flex items-start gap-2 rounded-xl bg-accent-soft p-3 text-sm text-accent">

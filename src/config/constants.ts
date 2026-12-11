@@ -10,9 +10,11 @@ export const SESSION_LENGTH_MINUTES = 60;
 export const MAX_SLOT_REPEAT_WEEKS = 8;
 export const MAX_SLOTS_PER_SAVE = 40;
 
-// matches the api: students get the mentor's link this many minutes before the start, and join opens then
-export const MEETING_LINK_REVEAL_MINUTES = 60;
+// matches the api: both people get a reminder this many minutes before the start, and Join opens then
+export const MEETING_JOIN_OPENS_MINUTES = 60;
 export const MEETING_URL_MAX_LENGTH = 500;
+// what the mentor writes for the student when marking a session done
+export const SESSION_NOTES_MAX_LENGTH = 2000;
 
 // matches the api, a request not answered by then is released
 export const MENTOR_RESPONSE_HOURS = 24;
@@ -71,7 +73,7 @@ export const GOAL_TITLE_MAX_LENGTH = 100;
 
 // keeps "Join opens soon" moving to "Join" without a reload
 export const NOW_TICK_MS = 30_000;
-// a confirmed session without a link checks back this often, the link appears at the reveal time or when the mentor adds it
+// a confirmed session without a link checks back this often, the link appears as soon as the mentor adds it
 export const MEETING_LINK_POLL_MS = 60_000;
 // PayHere tells the api about a payment a few seconds after the student is sent back
 export const PAYMENT_CONFIRM_POLL_MS = 3_000;

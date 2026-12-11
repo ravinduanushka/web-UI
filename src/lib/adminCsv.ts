@@ -26,6 +26,7 @@ export const bookingCsv: CsvColumn<AdminBooking>[] = [
   { header: 'Status', value: (b) => adminBookingStatusMeta[b.status].label },
   { header: 'Price (LKR)', value: (b) => b.price },
   { header: 'Payment', value: (b) => (b.paymentStatus ? paymentStatusMeta[b.paymentStatus].label : '') },
+  { header: 'Meeting link', value: (b) => b.meetingUrl },
   { header: 'Started at', value: (b) => b.actualStart },
   { header: 'Ended at', value: (b) => b.actualEnd },
   { header: 'Cancellation reason', value: (b) => b.cancellationReason },

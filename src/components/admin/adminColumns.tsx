@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/Badge';
 import type { DataColumn } from '@/components/common/DataTable';
 import { formatDate, formatPrice, formatSessionTime, formatTime } from '@/lib/format';
 import { activityLabel, describeUserAgent } from '@/lib/adminInsights';
+import { isJoinableMeetingUrl } from '@/lib/sessions';
 import { adminBookingStatusMeta, paymentStatusMeta, refundStatusMeta } from '@/lib/status';
 import { PersonCell, WhenCell, type PersonHref } from './AdminCells';
 
@@ -51,15 +52,27 @@ export function bookingColumns(href: PersonHref): DataColumn<AdminBooking>[] {
     {
       key: 'meeting',
       header: 'Meeting',
-      cell: (b) =>
-        b.actualStart ? (
-          <p className="text-xs text-ink-secondary">
-            Started {formatTime(b.actualStart)}
-            {b.actualEnd ? `, ended ${formatTime(b.actualEnd)}` : ''}
-          </p>
-        ) : (
-          <p className="text-xs text-ink-muted">{b.meetingProvider ? `${providerLabel(b.meetingProvider)} link, not started` : 'No link yet'}</p>
-        ),
+      cell: (b) => (
+        <>
+          {isJoinableMeetingUrl(b.meetingUrl) ? (
+            <a href={b.meetingUrl} target="_blank" rel="noopener noreferrer" className="block max-w-56 truncate text-xs text-ink underline">
+              {b.meetingUrl}
+            </a>
+          ) : (
+            b.meetingUrl && <p className="max-w-56 truncate text-xs text-ink-secondary">{b.meetingUrl}</p>
+          )}
+          {b.actualStart ? (
+            <p className="text-xs text-ink-secondary">
+              Started {formatTime(b.actualStart)}
+              {b.actualEnd ? `, ended ${formatTime(b.actualEnd)}` : ''}
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted">
+              {b.meetingUrl ? 'Not started' : b.meetingProvider ? `${providerLabel(b.meetingProvider)} link, not started` : 'No link yet'}
+            </p>
+          )}
+        </>
+      ),
     },
   ];
 }

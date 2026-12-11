@@ -108,8 +108,12 @@ export const accountApi = {
   hasOnboardingDetails: (role: Role) =>
     role === 'MENTOR' ? mentorProfileExists() : role === 'STUDENT' ? studentDetailsSaved() : Promise.resolve(true),
 
-  saveOnboardingDetails: (details: OnboardingDetails) => {
+  // the meeting link has its own endpoint and needs the mentor profile to exist first
+  saveOnboardingDetails: async (details: OnboardingDetails) => {
     const { path, body } = profileBody(details);
-    return api<unknown>(path, { method: 'PUT', body });
+    await api<unknown>(path, { method: 'PUT', body });
+    if (details.role === 'MENTOR' && details.meetingUrl) {
+      await api<unknown>('/api/mentors/me/meeting-link', { method: 'PUT', body: { meetingUrl: details.meetingUrl } });
+    }
   },
 };

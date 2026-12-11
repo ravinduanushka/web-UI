@@ -4,12 +4,16 @@ import { Combobox } from '@/components/ui/Combobox';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/common/FormField';
 import { ACADEMIC_YEARS, INDUSTRIES, UNIVERSITIES } from '@/config/options';
-import { MAX_BIO_LENGTH, MAX_EXPERIENCE_YEARS } from '@/config/constants';
+import { MAX_BIO_LENGTH, MAX_EXPERIENCE_YEARS, MEETING_URL_MAX_LENGTH } from '@/config/constants';
 import { fieldAria } from '@/lib/fieldAria';
 import type { OnboardingErrors } from '@/lib/onboarding';
 
 interface DetailsFieldsProps {
   errors?: OnboardingErrors;
+}
+
+interface MentorDetailsFieldsProps extends DetailsFieldsProps {
+  askMeetingLink?: boolean;
 }
 
 // asked only when the identity provider did not send a name
@@ -54,7 +58,7 @@ export function StudentDetailsFields({ errors = {} }: DetailsFieldsProps) {
 }
 
 // extra details collected from mentors after sign up
-export function MentorDetailsFields({ errors = {} }: DetailsFieldsProps) {
+export function MentorDetailsFields({ errors = {}, askMeetingLink = false }: MentorDetailsFieldsProps) {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -91,6 +95,26 @@ export function MentorDetailsFields({ errors = {} }: DetailsFieldsProps) {
       >
         <Textarea id="bio" name="bio" maxLength={MAX_BIO_LENGTH} required {...fieldAria('bio', errors.bio, true)} />
       </FormField>
+      {askMeetingLink && (
+        <FormField
+          htmlFor="meetingUrl"
+          label="Meeting link"
+          required
+          error={errors.meetingUrl}
+          hint="Your Google Meet, Zoom or Teams link. Students get it once they pay, and it is never shown publicly."
+        >
+          <Input
+            id="meetingUrl"
+            name="meetingUrl"
+            type="url"
+            inputMode="url"
+            maxLength={MEETING_URL_MAX_LENGTH}
+            placeholder="https://meet.google.com/abc-defg-hij"
+            required
+            {...fieldAria('meetingUrl', errors.meetingUrl, true)}
+          />
+        </FormField>
+      )}
       <p className="flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-sm text-ink-secondary">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         Our team reviews every mentor profile before it appears to students. You can start setting up straight away.

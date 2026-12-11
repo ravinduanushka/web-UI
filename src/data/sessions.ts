@@ -25,6 +25,7 @@ export interface BookingResponse {
   expiresAt?: string | null;
   // not sent by the api yet, see docs/API_HANDOFF.md
   mentorshipId?: string | null;
+  sessionNotes?: string | null;
 }
 
 // a no show ends the session the same way a cancellation does
@@ -44,6 +45,7 @@ export const toSession = (b: BookingResponse): Session => ({
   cancellationReason: b.cancellationReason ?? null,
   expiresAt: b.expiresAt ?? null,
   mentorshipId: b.mentorshipId ?? null,
+  notes: b.sessionNotes ?? null,
 });
 
 // a rescheduled booking is replaced by a new one, so only the new one is shown
@@ -81,8 +83,9 @@ export const sessionsApi = {
   // mentor only, records that the meeting began; the api refuses a second start or one too early
   start: (sessionId: string) => api<unknown>(`/api/bookings/${sessionId}/session/start`, { method: 'POST' }),
 
-  // only the student can complete, and reviews need a completed session
-  complete: (sessionId: string) => api<unknown>(`/api/bookings/${sessionId}/session/complete`, { method: 'POST' }),
+  // reviews need a completed session; with mentorCompletion the mentor completes and sends notes for the student
+  complete: ({ sessionId, notes }: { sessionId: string; notes?: string }) =>
+    api<unknown>(`/api/bookings/${sessionId}/session/complete`, { method: 'POST', body: notes?.trim() ? { notes: notes.trim() } : undefined }),
 
   review: ({ sessionId, rating, text }: SessionReviewInput) =>
     api<unknown>(`/api/bookings/${sessionId}/review`, { method: 'POST', body: { rating, comment: text.trim() } }),

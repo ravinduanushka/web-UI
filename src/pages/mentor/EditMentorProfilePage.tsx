@@ -14,7 +14,7 @@ import { useMentorSessions } from '@/data/sessions';
 import { useNow } from '@/hooks/useNow';
 import { paths } from '@/app/paths';
 import { emptyExtras } from '@/lib/profile';
-import { isInLinkWindow } from '@/lib/sessions';
+import { sharesMeetingLink } from '@/lib/sessions';
 
 // used when onboarding did not create the mentor record, saving creates it
 function blankMentor(user: User | null): Mentor {
@@ -42,7 +42,7 @@ function MeetingLinkPanel() {
   const sessions = useMentorSessions();
   const now = useNow();
   const { hash } = useLocation();
-  const studentsInWindow = sessions.data?.filter((s) => isInLinkWindow(s, now)).length ?? 0;
+  const studentsWithLink = sessions.data?.filter((s) => sharesMeetingLink(s, now)).length ?? 0;
 
   // session pages link straight to this card
   useEffect(() => {
@@ -56,7 +56,7 @@ function MeetingLinkPanel() {
       {(data) => (
         <MeetingLinkSection
           link={data}
-          studentsInWindow={studentsInWindow}
+          studentsWithLink={studentsWithLink}
           saving={update.isPending}
           onSave={update.mutateAsync}
         />

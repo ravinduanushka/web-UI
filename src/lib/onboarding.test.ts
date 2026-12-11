@@ -73,6 +73,19 @@ describe('validateOnboarding', () => {
     expect(validateOnboarding({ ...mentor, experienceYears: NaN }).experienceYears).toBeTruthy();
   });
 
+  it('requires a working meeting link only when the form asked for one', () => {
+    expect(validateOnboarding(mentor).meetingUrl).toBeUndefined();
+    expect(validateOnboarding({ ...mentor, meetingUrl: '' }).meetingUrl).toMatch(/add the link/i);
+    expect(validateOnboarding({ ...mentor, meetingUrl: 'meet.google.com/abc' }).meetingUrl).toMatch(/https/i);
+    expect(validateOnboarding({ ...mentor, meetingUrl: 'https://meet.google.com/abc-defg-hij' })).toEqual({});
+  });
+
+  it('reads the meeting link only when the field is on the form', () => {
+    const base = { jobTitle: 'Engineer', organization: 'WSO2', field: 'Software Engineering', experience: '8', bio: 'Hi' };
+    expect(readOnboardingForm('MENTOR', form(base), { firstName: 'N', lastName: 'S' })).not.toHaveProperty('meetingUrl');
+    expect(readOnboardingForm('MENTOR', form({ ...base, meetingUrl: ' https://zoom.us/j/1 ' }), { firstName: 'N', lastName: 'S' })).toMatchObject({ meetingUrl: 'https://zoom.us/j/1' });
+  });
+
   it('needs a name when asgardeo did not send one', () => {
     expect(Object.keys(validateOnboarding({ ...student, firstName: '', lastName: '' }))).toEqual(['firstName', 'lastName']);
     expect(validateOnboarding({ ...student, firstName: '', lastName: '' }, false)).toEqual({});

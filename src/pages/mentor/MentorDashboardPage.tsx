@@ -9,13 +9,15 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PersonRow } from '@/components/common/PersonRow';
 import { StatCard } from '@/components/common/StatCard';
 import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
+import { MissingMeetingLinkAlert } from '@/components/mentor/MissingMeetingLinkAlert';
 import { VerificationCard } from '@/components/mentor/VerificationCard';
 import { useSession } from '@/auth/session';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
-import { useMyMentorProfile, useMyVerifications, useSubmitVerification } from '@/data/mentors';
+import { isFeatureOn } from '@/config/features';
+import { useMyMeetingLink, useMyMentorProfile, useMyVerifications, useSubmitVerification } from '@/data/mentors';
 import { useBookingRequests, useMentorSessions, useRespondToRequest } from '@/data/sessions';
 import { firstName, formatDate, formatSessionTime, formatTime } from '@/lib/format';
-import { awaitsPayment, isUpcoming, needsMentorAnswer, mentoredStudents, sortByStart } from '@/lib/sessions';
+import { awaitsCompletion, awaitsPayment, hasEnded, isUpcoming, needsMentorAnswer, mentoredStudents, sortByStart } from '@/lib/sessions';
 import { paths } from '@/app/paths';
 
 // shows todays sessions and pending booking requests
@@ -28,7 +30,9 @@ export default function MentorDashboardPage() {
   const verifications = useMyVerifications();
   const submitVerification = useSubmitVerification();
   const meeting = useMeetingJoin();
-  const upcoming = sessions.data?.filter(isUpcoming);
+  const meetingLink = useMyMeetingLink(isFeatureOn('mentorMeetingLink'));
+  const upcoming = sessions.data?.filter((s) => isUpcoming(s) && !hasEnded(s, meeting.now));
+  const toComplete = isFeatureOn('mentorCompletion') ? sortByStart(sessions.data?.filter((s) => awaitsCompletion(s, meeting.now)) ?? []) : [];
   const toAnswer = requests.data?.filter(needsMentorAnswer).length;
   const rating = profile.data && (profile.data.reviewCount > 0 ? profile.data.rating.toFixed(1) : 'No reviews');
   const needsVerification = profile.data && profile.data.verificationStatus !== 'APPROVED' && verifications.data;
@@ -49,6 +53,25 @@ export default function MentorDashboardPage() {
         <StatCard label="Average rating" value={rating ?? '–'} className="animate-card-up [animation-delay:0.22s]" />
       </div>
 
+      {meetingLink.data && !meetingLink.data.url && <MissingMeetingLinkAlert settingsPath={paths.mentorArea.meetingLink} />}
+
+      {toComplete.length > 0 && (
+        <Card>
+          <CardHeader title="Mark as done" action={<Badge tone="brand">{toComplete.length} waiting</Badge>} />
+          <CardBody className="space-y-3">
+            <p className="text-sm text-ink-secondary">These sessions have ended. Mark each one as done and add notes for the student.</p>
+            {toComplete.map((s) => (
+              <PersonRow
+                key={s.id}
+                name={s.studentName}
+                detail={`${s.topic} · ${formatSessionTime(s.startsAt, s.endsAt)}`}
+                actions={<Button asChild size="sm"><Link to={paths.mentorArea.session(s.id)}>Mark as done</Link></Button>}
+              />
+            ))}
+          </CardBody>
+        </Card>
+      )}
+
       {needsVerification && (
         <VerificationCard
           latest={verifications.data?.[0]}
@@ -67,7 +90,7 @@ export default function MentorDashboardPage() {
           <CardBody>
             <AsyncContent query={sessions} loading={<ListSkeleton rows={2} rowClassName="h-16" />}>
               {(all) => {
-                const list = sortByStart(all.filter((s) => s.status === 'CONFIRMED'));
+                const list = sortByStart(all.filter((s) => s.status === 'CONFIRMED' && !hasEnded(s, meeting.now)));
                 return list.length === 0 ? (
                   <p className="py-4 text-center text-sm text-ink-secondary">No upcoming sessions.</p>
                 ) : (

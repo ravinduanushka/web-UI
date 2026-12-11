@@ -126,6 +126,7 @@ export interface AdminBooking {
   price: number;
   cancellationReason: string | null;
   meetingProvider: string | null;
+  meetingUrl: string | null;
   // when the call actually started and ended
   actualStart: string | null;
   actualEnd: string | null;

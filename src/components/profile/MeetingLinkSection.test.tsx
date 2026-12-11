@@ -6,7 +6,7 @@ const link = { url: 'https://zoom.us/j/1', updatedAt: '2026-11-01T08:00:00Z' };
 
 const renderSection = (props: Partial<Parameters<typeof MeetingLinkSection>[0]> = {}) => {
   const onSave = vi.fn().mockResolvedValue(undefined);
-  render(<MeetingLinkSection link={link} studentsInWindow={0} saving={false} onSave={onSave} {...props} />);
+  render(<MeetingLinkSection link={link} studentsWithLink={0} saving={false} onSave={onSave} {...props} />);
   return { onSave, input: screen.getByLabelText(/your meeting link/i) };
 };
 
@@ -27,10 +27,10 @@ describe('MeetingLinkSection', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('warns that students with a session in the last hour are alerted', () => {
-    const { input } = renderSection({ studentsInWindow: 2 });
+  it('warns that students who already have the link are alerted of a change', () => {
+    const { input } = renderSection({ studentsWithLink: 2 });
     fireEvent.change(input, { target: { value: 'https://zoom.us/j/2' } });
-    expect(screen.getByText(/2 students have sessions starting within 1 hour/i)).toBeTruthy();
+    expect(screen.getByText(/2 students already have this link/i)).toBeTruthy();
   });
 
   it('shows the server reason when the save fails', async () => {
@@ -40,8 +40,8 @@ describe('MeetingLinkSection', () => {
     await waitFor(() => expect(screen.getByText(/link is too long/i)).toBeTruthy());
   });
 
-  it('asks for a link when there is none', () => {
+  it('warns in red when there is no link', () => {
     renderSection({ link: { url: null, updatedAt: null } });
-    expect(screen.getByText(/add a link before your first session/i)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/add a meeting link/i);
   });
 });
