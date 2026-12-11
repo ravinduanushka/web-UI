@@ -125,7 +125,7 @@ function bookingBlocked(role: Role | undefined, onLogIn: () => void) {
   return <p className="mt-4 text-sm text-ink-secondary">Only students can book sessions.</p>;
 }
 
-// regular sessions over months, the mentor approves and sets the schedule
+// a program over months, the mentor accepts or declines
 function MentorshipRequestCard({ mentor }: { mentor: Mentor }) {
   const request = useRequestMentorship();
   const [open, setOpen] = useState(false);
@@ -140,7 +140,7 @@ function MentorshipRequestCard({ mentor }: { mentor: Mentor }) {
             <span>Request sent to {mentor.name}. <Link to={paths.student.mentorships} className="font-semibold underline">Follow it in Mentorships</Link>.</span>
           </p>
         ) : (
-          <p className="text-sm text-ink-secondary">Meet {mentor.name} every week, every two weeks or every month to work towards a bigger goal.</p>
+          <p className="text-sm text-ink-secondary">Work with {mentor.name} for 6 months to 4 years towards a bigger goal.</p>
         )}
         <Button variant="secondary" className="w-full" onClick={() => { request.reset(); setOpen(true); }}>Request mentorship</Button>
       </CardBody>

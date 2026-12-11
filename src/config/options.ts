@@ -1,4 +1,4 @@
-import type { AdminRange, LanguageLevel, MentorshipFrequency, Role, SessionTaskType, WorkArrangement, WorkType } from '@/types';
+import type { AdminRange, LanguageLevel, Role, SessionTaskType, WorkArrangement, WorkType } from '@/types';
 
 // static reference lists for selects and filters, may come from the API later
 
@@ -74,23 +74,6 @@ export const REPORT_CATEGORY_LABELS: Record<string, string> = {
   PAYMENT_ISSUE: 'Payment issue',
   OTHER: 'Other',
 };
-
-export const MENTORSHIP_FREQUENCY_LABELS: Record<MentorshipFrequency, string> = {
-  WEEKLY: 'Every week',
-  BIWEEKLY: 'Every two weeks',
-  MONTHLY: 'Every month',
-};
-
-// Monday first, values match Date.getDay
-export const WEEKDAY_OPTIONS = [
-  { value: '1', label: 'Monday' },
-  { value: '2', label: 'Tuesday' },
-  { value: '3', label: 'Wednesday' },
-  { value: '4', label: 'Thursday' },
-  { value: '5', label: 'Friday' },
-  { value: '6', label: 'Saturday' },
-  { value: '0', label: 'Sunday' },
-] as const;
 
 export const SESSION_TASK_LABELS: Record<SessionTaskType, { label: string; plural: string; hint: string }> = {
   HOMEWORK: { label: 'Homework', plural: 'Homework', hint: 'Work to finish before the next session' },

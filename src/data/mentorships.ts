@@ -1,86 +1,66 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Mentorship, MentorshipRequestInput, MentorshipSchedule, MentorshipStatus, Weekday } from '@/types';
+import type { Mentorship, MentorshipRequestInput, MentorshipStatus } from '@/types';
 import { isFeatureOn } from '@/config/features';
 import { api, listAll } from './http';
 import { keys } from './keys';
 
-// proposed api, see docs/API_HANDOFF.md "Long term mentorship"
+// long term programs, see the backend docs/api/07-secondary-apis.md "mentorship-service"
 
-interface MentorshipResponse {
+interface ProgramResponse {
   id: string;
-  mentorId: string;
-  mentorName: string | null;
   studentId: string;
   studentName: string | null;
+  mentorId: string;
+  mentorName: string | null;
   title: string;
-  goals: string;
+  description: string | null;
   durationMonths: number;
-  status: MentorshipStatus;
-  frequency: MentorshipSchedule['frequency'];
-  weekday: number;
-  dayOfMonth: number;
-  time: string;
   startDate: string;
-  timezone: string;
-  declineReason: string | null;
+  endDate: string;
+  status: MentorshipStatus;
   createdAt: string;
 }
 
-const toMentorship = (m: MentorshipResponse): Mentorship => ({
-  id: m.id,
-  mentorId: m.mentorId,
-  mentorName: m.mentorName ?? 'Mentor',
-  studentId: m.studentId,
-  studentName: m.studentName ?? 'Student',
-  title: m.title,
-  goals: m.goals,
-  durationMonths: m.durationMonths,
-  status: m.status,
-  schedule: {
-    frequency: m.frequency,
-    weekday: m.weekday as Weekday,
-    dayOfMonth: m.dayOfMonth,
-    time: m.time,
-    startDate: m.startDate,
-    timezone: m.timezone,
-  },
-  declineReason: m.declineReason,
-  createdAt: m.createdAt,
+const toMentorship = (p: ProgramResponse): Mentorship => ({
+  id: p.id,
+  mentorId: p.mentorId,
+  mentorName: p.mentorName ?? 'Mentor',
+  studentId: p.studentId,
+  studentName: p.studentName ?? 'Student',
+  title: p.title,
+  goals: p.description ?? '',
+  durationMonths: p.durationMonths,
+  startDate: p.startDate,
+  endDate: p.endDate,
+  status: p.status,
+  createdAt: p.createdAt,
 });
 
-const scheduleBody = (s: MentorshipSchedule) => ({ ...s });
+const setStatus = (id: string, status: 'COMPLETED' | 'CANCELLED') =>
+  api<ProgramResponse>(`/api/programs/${id}/status`, { method: 'PUT', body: { status } });
 
 export const mentorshipsApi = {
   // the caller's own, as student or mentor
-  list: () => listAll<MentorshipResponse>('/api/mentorships').then((list) => list.map(toMentorship)),
+  list: () => listAll<ProgramResponse>('/api/programs').then((list) => list.map(toMentorship)),
 
-  request: ({ mentorId, title, goals, durationMonths, schedule }: MentorshipRequestInput) =>
-    api<MentorshipResponse>('/api/mentorships', {
+  request: ({ mentorId, title, goals, durationMonths, startDate }: MentorshipRequestInput) =>
+    api<ProgramResponse>('/api/programs', {
       method: 'POST',
-      body: { mentorId, title: title.trim(), goals: goals.trim(), durationMonths, ...scheduleBody(schedule) },
+      body: { mentorId, title: title.trim(), description: goals.trim() || null, durationMonths, startDate },
     }).then(toMentorship),
 
-  withdraw: (id: string) => api<MentorshipResponse>(`/api/mentorships/${id}/withdraw`, { method: 'POST' }),
-
-  // the mentor confirms or adjusts the schedule, the api then creates the sessions and their meeting links
-  approve: ({ id, schedule }: { id: string; schedule: MentorshipSchedule }) =>
-    api<MentorshipResponse>(`/api/mentorships/${id}/approve`, { method: 'POST', body: scheduleBody(schedule) }),
-
-  decline: ({ id, reason }: { id: string; reason: string }) =>
-    api<MentorshipResponse>(`/api/mentorships/${id}/decline`, { method: 'POST', body: { reason: reason.trim() || undefined } }),
-
-  // either side, future sessions move and the other side is notified
-  changeSchedule: ({ id, schedule }: { id: string; schedule: MentorshipSchedule }) =>
-    api<MentorshipResponse>(`/api/mentorships/${id}/schedule`, { method: 'PUT', body: scheduleBody(schedule) }),
-
-  cancel: ({ id, reason }: { id: string; reason: string }) =>
-    api<MentorshipResponse>(`/api/mentorships/${id}/cancel`, { method: 'POST', body: { reason: reason.trim() || undefined } }),
+  accept: (id: string) => api<ProgramResponse>(`/api/programs/${id}/accept`, { method: 'POST' }),
+  decline: (id: string) => api<ProgramResponse>(`/api/programs/${id}/decline`, { method: 'POST' }),
+  // the student while PENDING or ACTIVE, the mentor while ACTIVE
+  cancel: (id: string) => setStatus(id, 'CANCELLED'),
+  // the mentor only, while ACTIVE
+  complete: (id: string) => setStatus(id, 'COMPLETED'),
 };
 
 export const useMentorships = () =>
   useQuery({ queryKey: keys.mentorships, queryFn: mentorshipsApi.list, enabled: isFeatureOn('mentorships') });
 
-// sessions and notifications change with every mentorship decision
+// notifications change with every program decision
 function useMentorshipMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
   const client = useQueryClient();
   return useMutation({
@@ -88,15 +68,13 @@ function useMentorshipMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: keys.mentorships }),
-        client.invalidateQueries({ queryKey: ['sessions'] }),
         client.invalidateQueries({ queryKey: keys.notifications }),
       ]),
   });
 }
 
 export const useRequestMentorship = () => useMentorshipMutation(mentorshipsApi.request);
-export const useWithdrawMentorship = () => useMentorshipMutation(mentorshipsApi.withdraw);
-export const useApproveMentorship = () => useMentorshipMutation(mentorshipsApi.approve);
+export const useAcceptMentorship = () => useMentorshipMutation(mentorshipsApi.accept);
 export const useDeclineMentorship = () => useMentorshipMutation(mentorshipsApi.decline);
-export const useChangeMentorshipSchedule = () => useMentorshipMutation(mentorshipsApi.changeSchedule);
 export const useCancelMentorship = () => useMentorshipMutation(mentorshipsApi.cancel);
+export const useCompleteMentorship = () => useMentorshipMutation(mentorshipsApi.complete);
