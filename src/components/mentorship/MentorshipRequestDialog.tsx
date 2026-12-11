@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import type { MentorshipRequestInput, MentorshipSchedule } from '@/types';
+import { format } from 'date-fns';
+import type { MentorshipRequestInput } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { FormField } from '@/components/common/FormField';
 import { MENTORSHIP_DURATIONS_MONTHS, MENTORSHIP_GOALS_MAX_LENGTH, MENTORSHIP_TITLE_MAX_LENGTH } from '@/config/constants';
-import { defaultSchedule, hasErrors, validateMentorshipRequest, type MentorshipErrors } from '@/lib/mentorships';
-import { ScheduleFields } from './ScheduleFields';
+import { defaultStartDate, hasErrors, validateMentorshipRequest, type MentorshipErrors } from '@/lib/mentorships';
 
 interface MentorshipRequestDialogProps {
   mentorName: string;
@@ -19,19 +19,19 @@ interface MentorshipRequestDialogProps {
 
 const DURATION_OPTIONS = MENTORSHIP_DURATIONS_MONTHS.map((m) => ({ value: String(m), label: m < 12 ? `${m} months` : `${m / 12} ${m === 12 ? 'year' : 'years'}` }));
 
-// the student's goals and preferred rhythm, the mentor confirms or adjusts the schedule
+// the student's goals, length and start date, the mentor accepts or declines
 export function MentorshipRequestDialog({ mentorName, saving, saveError, onClose, onSubmit }: MentorshipRequestDialogProps) {
   const [title, setTitle] = useState('');
   const [goals, setGoals] = useState('');
   const [durationMonths, setDurationMonths] = useState<number>(MENTORSHIP_DURATIONS_MONTHS[0]);
-  const [schedule, setSchedule] = useState<MentorshipSchedule>(() => defaultSchedule());
+  const [startDate, setStartDate] = useState(() => defaultStartDate());
   const [attempted, setAttempted] = useState(false);
-  const errors: MentorshipErrors = attempted ? validateMentorshipRequest({ title, goals, schedule }) : {};
+  const errors: MentorshipErrors = attempted ? validateMentorshipRequest({ title, goals, startDate }) : {};
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setAttempted(true);
-    if (!hasErrors(validateMentorshipRequest({ title, goals, schedule }))) onSubmit({ title, goals, durationMonths, schedule });
+    if (!hasErrors(validateMentorshipRequest({ title, goals, startDate }))) onSubmit({ title, goals, durationMonths, startDate });
   }
 
   return (
@@ -39,7 +39,7 @@ export function MentorshipRequestDialog({ mentorName, saving, saveError, onClose
       open
       onClose={onClose}
       title="Request long term mentorship"
-      description={`${mentorName} reviews your request and confirms a schedule. You can withdraw it until they answer.`}
+      description={`${mentorName} accepts or declines your request. You can cancel it until they answer. A request not accepted by the start date is cancelled.`}
       className="max-w-2xl"
       footer={
         <>
@@ -58,7 +58,9 @@ export function MentorshipRequestDialog({ mentorName, saving, saveError, onClose
         <FormField htmlFor="mentorship-duration" label="For how long" required>
           <Select id="mentorship-duration" value={String(durationMonths)} onValueChange={(v) => setDurationMonths(Number(v))} placeholder="Choose" options={DURATION_OPTIONS} />
         </FormField>
-        <ScheduleFields value={schedule} onChange={setSchedule} errors={errors} idPrefix="mentorship" />
+        <FormField htmlFor="mentorship-start" label="Start date" required error={errors.startDate}>
+          <Input id="mentorship-start" type="date" min={format(new Date(), 'yyyy-MM-dd')} value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-invalid={errors.startDate ? true : undefined} />
+        </FormField>
         {saveError && <p role="alert" className="text-sm text-accent">{saveError}</p>}
       </form>
     </Dialog>

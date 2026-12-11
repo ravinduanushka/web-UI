@@ -6,6 +6,7 @@ describe('notifications', () => {
     expect(notificationTopic('BOOKING_CONFIRMED')).toBe('session');
     expect(notificationTopic('MEETING_LINK_CHANGED')).toBe('session');
     expect(notificationTopic('MENTORSHIP_REQUESTED')).toBe('mentorship');
+    expect(notificationTopic('PROGRAM_ACCEPTED')).toBe('mentorship');
     expect(notificationTopic('SOMETHING_NEW')).toBe('other');
   });
 

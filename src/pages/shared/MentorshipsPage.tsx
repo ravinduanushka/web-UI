@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Check, CheckCircle2, Handshake, Search, X } from 'lucide-react';
+import { Check, CheckCircle2, Flag, Handshake, Search, X } from 'lucide-react';
 import type { Mentorship, MentorshipStatus } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
@@ -9,44 +9,39 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
-import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { MentorshipCard } from '@/components/mentorship/MentorshipCard';
-import { ScheduleDialog } from '@/components/mentorship/ScheduleDialog';
 import {
-  useApproveMentorship,
+  useAcceptMentorship,
   useCancelMentorship,
-  useChangeMentorshipSchedule,
+  useCompleteMentorship,
   useDeclineMentorship,
   useMentorships,
-  useWithdrawMentorship,
 } from '@/data/mentorships';
 import { paths } from '@/app/paths';
 
 type ViewerRole = 'STUDENT' | 'MENTOR';
-type Action = 'approve' | 'decline' | 'withdraw' | 'reschedule' | 'end';
+type Action = 'accept' | 'decline' | 'withdraw' | 'complete' | 'end';
 
 const TABS: { key: string; label: string; statuses: MentorshipStatus[] }[] = [
-  { key: 'requests', label: 'Requests', statuses: ['REQUESTED'] },
+  { key: 'requests', label: 'Requests', statuses: ['PENDING'] },
   { key: 'active', label: 'Active', statuses: ['ACTIVE'] },
-  { key: 'past', label: 'Past', statuses: ['COMPLETED', 'CANCELLED', 'DECLINED', 'WITHDRAWN'] },
+  { key: 'past', label: 'Past', statuses: ['COMPLETED', 'CANCELLED', 'DECLINED'] },
 ];
 
-// long term mentorships: students request, mentors approve with a schedule, either side can change or end it
+// long term programs: students request, mentors accept or decline, either side can end an active one
 export default function MentorshipsPage({ role }: { role: ViewerRole }) {
   const mentorships = useMentorships();
-  const approve = useApproveMentorship();
+  const accept = useAcceptMentorship();
   const decline = useDeclineMentorship();
-  const withdraw = useWithdrawMentorship();
-  const changeSchedule = useChangeMentorshipSchedule();
-  const end = useCancelMentorship();
+  const cancel = useCancelMentorship();
+  const complete = useCompleteMentorship();
   const [open, setOpen] = useState<{ action: Action; mentorship: Mentorship } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const student = role === 'STUDENT';
   const counterpart = student ? 'mentor' : 'student';
-  const area = student ? paths.student : paths.mentorArea;
 
   function start(action: Action, mentorship: Mentorship) {
-    [approve, decline, withdraw, changeSchedule, end].forEach((m) => m.reset());
+    [accept, decline, cancel, complete].forEach((m) => m.reset());
     setNotice(null);
     setOpen({ action, mentorship });
   }
@@ -57,12 +52,12 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
   };
 
   function actions(m: Mentorship) {
-    if (m.status === 'REQUESTED') {
+    if (m.status === 'PENDING') {
       return student ? (
-        <Button size="sm" variant="secondary" onClick={() => start('withdraw', m)}><X /> Withdraw request</Button>
+        <Button size="sm" variant="secondary" onClick={() => start('withdraw', m)}><X /> Cancel request</Button>
       ) : (
         <>
-          <Button size="sm" onClick={() => start('approve', m)}><Check /> Approve and schedule</Button>
+          <Button size="sm" onClick={() => start('accept', m)}><Check /> Accept</Button>
           <Button size="sm" variant="secondary" onClick={() => start('decline', m)}><X /> Decline</Button>
         </>
       );
@@ -70,8 +65,7 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
     if (m.status === 'ACTIVE') {
       return (
         <>
-          <Button asChild size="sm"><Link to={area.sessions}>View sessions</Link></Button>
-          <Button size="sm" variant="secondary" onClick={() => start('reschedule', m)}><CalendarClock /> Change schedule</Button>
+          {!student && <Button size="sm" onClick={() => start('complete', m)}><Flag /> Mark completed</Button>}
           <Button size="sm" variant="ghost" onClick={() => start('end', m)}>End mentorship</Button>
         </>
       );
@@ -81,12 +75,60 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
 
   const other = (m: Mentorship) => (student ? m.mentorName : m.studentName);
 
+  // one confirm dialog for every action
+  const dialogs: Record<Action, { title: string; description: (m: Mentorship) => string; confirmLabel: string; danger?: boolean; run: (id: string) => void; pending: boolean; error: Error | null }> = {
+    accept: {
+      title: 'Accept this request?',
+      description: (m) => `${m.studentName} is notified and the mentorship becomes active.`,
+      confirmLabel: 'Accept',
+      run: (id) => accept.mutate(id, { onSuccess: finish('Request accepted.') }),
+      pending: accept.isPending,
+      error: accept.error,
+    },
+    decline: {
+      title: 'Decline this request?',
+      description: (m) => `${m.studentName} is notified.`,
+      confirmLabel: 'Decline request',
+      danger: true,
+      run: (id) => decline.mutate(id, { onSuccess: finish('Request declined.') }),
+      pending: decline.isPending,
+      error: decline.error,
+    },
+    withdraw: {
+      title: 'Cancel this request?',
+      description: (m) => `${m.mentorName} will no longer see it. You can send a new request later.`,
+      confirmLabel: 'Cancel request',
+      danger: true,
+      run: (id) => cancel.mutate(id, { onSuccess: finish('Request cancelled.') }),
+      pending: cancel.isPending,
+      error: cancel.error,
+    },
+    complete: {
+      title: 'Mark this mentorship completed?',
+      description: (m) => `${m.studentName} is notified.`,
+      confirmLabel: 'Mark completed',
+      run: (id) => complete.mutate(id, { onSuccess: finish('Mentorship completed.') }),
+      pending: complete.isPending,
+      error: complete.error,
+    },
+    end: {
+      title: 'End this mentorship?',
+      description: (m) => `${other(m)} is notified.`,
+      confirmLabel: 'End mentorship',
+      danger: true,
+      run: (id) => cancel.mutate(id, { onSuccess: finish('Mentorship ended.') }),
+      pending: cancel.isPending,
+      error: cancel.error,
+    },
+  };
+  const dialog = open ? dialogs[open.action] : null;
+
   return (
     <div>
       <PageHeader
         eyebrow="Long term"
         title="Mentorships"
-        description={student ? 'Long term mentoring with regular sessions' : 'Students who asked you for regular mentoring'}
+        description={student ? 'Long term mentoring towards a bigger goal' : 'Students who asked you for long term mentoring'}
         actions={student && <Button asChild variant="secondary"><Link to={paths.student.mentors}><Search /> Find a mentor</Link></Button>}
       />
       {notice && (
@@ -97,7 +139,7 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
 
       <AsyncContent query={mentorships} loading={<ListSkeleton rows={3} />}>
         {(list) => (
-          <Tabs defaultValue={list.some((m) => m.status === 'REQUESTED') ? 'requests' : 'active'}>
+          <Tabs defaultValue={list.some((m) => m.status === 'PENDING') ? 'requests' : 'active'}>
             <TabsList>
               {TABS.map((tab) => (
                 <TabsTrigger key={tab.key} value={tab.key}>
@@ -125,64 +167,18 @@ export default function MentorshipsPage({ role }: { role: ViewerRole }) {
         )}
       </AsyncContent>
 
-      {open?.action === 'approve' && (
-        <ScheduleDialog
-          title="Approve and confirm the schedule"
-          description={`This is ${open.mentorship.studentName}'s preferred schedule. Adjust it if needed. Sessions and their meeting links are created when you approve.`}
-          initial={open.mentorship.schedule}
-          confirmLabel="Approve"
-          saving={approve.isPending}
-          saveError={approve.error?.message}
-          onClose={() => setOpen(null)}
-          onSave={(schedule) => approve.mutate({ id: open.mentorship.id, schedule }, { onSuccess: finish(`Approved. ${open.mentorship.studentName} is notified and the sessions are scheduled.`) })}
-        />
-      )}
-      {open?.action === 'reschedule' && (
-        <ScheduleDialog
-          title="Change the schedule"
-          description={`Upcoming sessions move to the new schedule and ${other(open.mentorship)} is notified.`}
-          initial={open.mentorship.schedule}
-          confirmLabel="Save schedule"
-          saving={changeSchedule.isPending}
-          saveError={changeSchedule.error?.message}
-          onClose={() => setOpen(null)}
-          onSave={(schedule) => changeSchedule.mutate({ id: open.mentorship.id, schedule }, { onSuccess: finish(`Schedule updated. ${other(open.mentorship)} has been notified.`) })}
-        />
-      )}
-      {open?.action === 'decline' && (
-        <ReasonDialog
-          title="Decline this request?"
-          description={`${open.mentorship.studentName} is notified.`}
-          confirmLabel="Decline request"
-          loading={decline.isPending}
-          error={decline.error?.message}
-          onClose={() => setOpen(null)}
-          onConfirm={(reason) => decline.mutate({ id: open.mentorship.id, reason }, { onSuccess: finish('Request declined.') })}
-        />
-      )}
-      {open?.action === 'end' && (
-        <ReasonDialog
-          title="End this mentorship?"
-          description={`Upcoming sessions are cancelled and ${other(open.mentorship)} is notified.`}
-          confirmLabel="End mentorship"
-          loading={end.isPending}
-          error={end.error?.message}
-          onClose={() => setOpen(null)}
-          onConfirm={(reason) => end.mutate({ id: open.mentorship.id, reason }, { onSuccess: finish('Mentorship ended.') })}
-        />
-      )}
       <ConfirmDialog
-        open={open?.action === 'withdraw'}
+        open={!!open}
         onClose={() => setOpen(null)}
-        onConfirm={() => open && withdraw.mutate(open.mentorship.id, { onSuccess: finish('Request withdrawn.') })}
-        loading={withdraw.isPending}
-        title="Withdraw this request?"
-        description={`${open ? open.mentorship.mentorName : 'The mentor'} will no longer see it. You can send a new request later.`}
-        confirmLabel="Withdraw request"
-        cancelLabel="Keep request"
-        danger
+        onConfirm={() => open && dialog?.run(open.mentorship.id)}
+        loading={dialog?.pending ?? false}
+        title={dialog?.title ?? ''}
+        description={open && dialog ? dialog.description(open.mentorship) : ''}
+        confirmLabel={dialog?.confirmLabel ?? ''}
+        cancelLabel="Go back"
+        danger={dialog?.danger}
       >
-        {withdraw.error && <p role="alert" className="text-sm text-accent">{withdraw.error.message}</p>}
+        {dialog?.error && <p role="alert" className="text-sm text-accent">{dialog.error.message}</p>}
       </ConfirmDialog>
     </div>
   );

@@ -325,8 +325,11 @@ export function useDecideRefund() {
       Promise.all([
         client.invalidateQueries({ queryKey: keys.adminRefunds }),
         client.invalidateQueries({ queryKey: ['admin', 'payments'] }),
+        client.invalidateQueries({ queryKey: ['admin', 'bookings'] }),
         client.invalidateQueries({ queryKey: ['admin', 'analytics'] }),
         client.invalidateQueries({ queryKey: keys.adminStats }),
+        client.invalidateQueries({ queryKey: ['sessions'] }),
+        client.invalidateQueries({ queryKey: ['slots'] }),
       ]),
   });
 }

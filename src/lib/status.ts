@@ -18,10 +18,9 @@ export const sessionStatusMeta: Record<SessionStatus, { label: string; tone: Bad
 };
 
 export const mentorshipStatusMeta: Record<MentorshipStatus, { label: string; tone: BadgeTone }> = {
-  REQUESTED: { label: 'Waiting for mentor', tone: 'brand' },
+  PENDING: { label: 'Waiting for mentor', tone: 'brand' },
   ACTIVE: { label: 'Active', tone: 'success' },
   DECLINED: { label: 'Declined', tone: 'accent' },
-  WITHDRAWN: { label: 'Withdrawn', tone: 'neutral' },
   COMPLETED: { label: 'Completed', tone: 'info' },
   CANCELLED: { label: 'Cancelled', tone: 'accent' },
 };
