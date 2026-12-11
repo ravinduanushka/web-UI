@@ -94,7 +94,7 @@ function ServiceCard({ service, index, isInView }: { service: Service; index: nu
         <div className="absolute inset-0 size-full backface-hidden rotate-y-180">
           <div className="flex h-full w-full flex-col items-center justify-center rounded-3xl bg-[#0a0a0a] p-7 text-center shadow-xl">
             <span className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-white/10">
-              <img src="/brand/mentor-cap-mark.png" alt="" className="size-9 object-contain" />
+              <img src="/brand/mentorconnect-m-mark-white.png" alt="" className="size-9 object-contain" />
             </span>
             <span className="inline-block rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white/60">
               {action ? 'Available now' : 'Coming soon'}
