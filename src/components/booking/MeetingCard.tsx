@@ -5,7 +5,7 @@ import type { Session } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { CopyLinkButton } from '@/components/common/CopyLinkButton';
-import { MEETING_LINK_REVEAL_MINUTES } from '@/config/constants';
+import { MEETING_JOIN_OPENS_MINUTES } from '@/config/constants';
 import { durationLabel, formatDateTime } from '@/lib/format';
 import { awaitsPayment, joinState, type JoinState } from '@/lib/sessions';
 import { JoinMeetingButton } from './JoinMeetingButton';
@@ -22,22 +22,20 @@ interface MeetingCardProps {
   now?: Date;
 }
 
-const REVEAL = durationLabel(MEETING_LINK_REVEAL_MINUTES);
+const JOIN_OPENS = durationLabel(MEETING_JOIN_OPENS_MINUTES);
 
 function unavailableMessage(session: Session) {
-  if (awaitsPayment(session)) return `Once the payment is confirmed, the meeting link appears here ${REVEAL} before the start.`;
-  if (session.status === 'PENDING') return `Once the mentor accepts, the meeting link appears here ${REVEAL} before the start.`;
+  if (awaitsPayment(session)) return 'Once the payment is confirmed, the meeting link and time appear here.';
+  if (session.status === 'PENDING') return 'Once the mentor accepts, the meeting link and time appear here.';
   if (session.status === 'COMPLETED') return 'This session is completed.';
   return 'This session was cancelled, so there is no meeting.';
 }
 
-function revealTime(session: Session) {
-  return formatDateTime(new Date(Date.parse(session.startsAt) - MEETING_LINK_REVEAL_MINUTES * 60_000).toISOString());
-}
+const joinOpensAt = (session: Session) =>
+  formatDateTime(new Date(Date.parse(session.startsAt) - MEETING_JOIN_OPENS_MINUTES * 60_000).toISOString());
 
 interface Content {
   message: string;
-  // the link itself is shown only when the viewer may use it now
   showLink: boolean;
   settingsLabel?: string;
 }
@@ -46,8 +44,8 @@ function studentContent(session: Session, state: JoinState): Content {
   switch (state) {
     case 'early':
       return {
-        message: `Your meeting link appears here ${REVEAL} before the start (${revealTime(session)}). We also email it to you and send you a notification.`,
-        showLink: false,
+        message: `Your session starts ${formatDateTime(session.startsAt)}. Join opens ${JOIN_OPENS} before (${joinOpensAt(session)}), and we remind you then.`,
+        showLink: true,
       };
     case 'missing':
       return { message: `${session.mentorName} has not added a meeting link yet. You get a notification and an email as soon as they do.`, showLink: false };
@@ -59,9 +57,9 @@ function studentContent(session: Session, state: JoinState): Content {
 }
 
 function mentorContent(session: Session, state: JoinState): Content {
-  if (!session.meetingUrl) {
+  if (state === 'missing') {
     return {
-      message: `Add your meeting link so ${session.studentName} can join. They get it ${REVEAL} before the start.`,
+      message: `Add your meeting link so ${session.studentName} can join. They get it by email and notification as soon as you save it.`,
       showLink: false,
       settingsLabel: 'Add meeting link',
     };
@@ -72,14 +70,14 @@ function mentorContent(session: Session, state: JoinState): Content {
   return {
     message:
       state === 'early'
-        ? `${session.studentName} gets this link ${REVEAL} before the start (${revealTime(session)}), by email and notification.`
+        ? `${session.studentName} already has this link. Join opens ${JOIN_OPENS} before the start (${joinOpensAt(session)}), and you both get a reminder then.`
         : `The meeting is open. If you change the link now, ${session.studentName} gets an alert and an email with the new one.`,
     showLink: true,
     settingsLabel: 'Change link',
   };
 }
 
-// the mentor's own link, which the student only gets shortly before the start
+// the mentor's own link, shared with the student once the session is confirmed
 export function MeetingCard({ session, isParticipant, isMentor = false, linkSettingsPath, onJoin, now }: MeetingCardProps) {
   const state = joinState(session, now);
   const url = session.meetingUrl;
@@ -96,7 +94,7 @@ export function MeetingCard({ session, isParticipant, isMentor = false, linkSett
         <Status>{content.message}</Status>
         {content.showLink && url && (
           <>
-            {isMentor && <p className="break-all text-sm text-ink">{url}</p>}
+            <p className="break-all text-sm text-ink">{url}</p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
               {state === 'open' ? <JoinMeetingButton url={url} onJoin={onJoin} /> : <Button disabled><Video /> Join opens soon</Button>}
               <CopyLinkButton url={url} label="Copy meeting link" className="sm:w-48" />

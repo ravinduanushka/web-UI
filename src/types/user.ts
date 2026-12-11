@@ -42,6 +42,8 @@ export type OnboardingDetails =
       industry: string;
       experienceYears: number;
       bio: string;
+      // only asked when the form shows the meeting link field
+      meetingUrl?: string;
     };
 
 // what a student keeps on their profile, mentors see it when a session is booked

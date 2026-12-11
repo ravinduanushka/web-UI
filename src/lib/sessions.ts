@@ -3,12 +3,13 @@ import type { MentoredStudent, Session, SessionTaskInput, SessionViewer } from '
 import {
   CANCELLATION_WINDOW_HOURS,
   MEETING_LINK_POLL_MS,
-  MEETING_LINK_REVEAL_MINUTES,
+  MEETING_JOIN_OPENS_MINUTES,
   MEETING_URL_MAX_LENGTH,
   PAYMENT_CONFIRM_MAX_CHECKS,
   PAYMENT_CONFIRM_POLL_MS,
   REVIEW_MAX_LENGTH,
   REVIEW_MIN_LENGTH,
+  SESSION_NOTES_MAX_LENGTH,
   TASK_DETAILS_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
 } from '@/config/constants';
@@ -43,22 +44,21 @@ export function meetingUrlError(value: string): string | null {
   return null;
 }
 
-// students get the link from this point, so a change after it needs to reach them straight away
-export const isLinkRevealed = (s: Session, now: Date = new Date()) =>
-  parseISO(s.startsAt).getTime() - now.getTime() <= MEETING_LINK_REVEAL_MINUTES * 60_000;
+export const isJoinOpen = (s: Session, now: Date = new Date()) =>
+  parseISO(s.startsAt).getTime() - now.getTime() <= MEETING_JOIN_OPENS_MINUTES * 60_000;
 
-export const isInLinkWindow = (s: Session, now: Date = new Date()) =>
-  s.status === 'CONFIRMED' && isLinkRevealed(s, now) && !hasEnded(s, now);
+// the student has the link from the moment the session is confirmed, so a change must reach them
+export const sharesMeetingLink = (s: Session, now: Date = new Date()) => s.status === 'CONFIRMED' && !hasEnded(s, now);
 
 export type JoinState = 'open' | 'early' | 'ended' | 'missing' | 'invalid' | 'unavailable';
 
-// the time decides first: before the reveal a student has no link yet, and that is expected
+// early means the link is known but Join is not open yet
 export function joinState(s: Session, now: Date = new Date()): JoinState {
   if (s.status !== 'CONFIRMED') return 'unavailable';
   if (hasEnded(s, now)) return 'ended';
-  if (!isLinkRevealed(s, now)) return 'early';
   if (!s.meetingUrl) return 'missing';
-  return isJoinableMeetingUrl(s.meetingUrl) ? 'open' : 'invalid';
+  if (!isJoinableMeetingUrl(s.meetingUrl)) return 'invalid';
+  return isJoinOpen(s, now) ? 'open' : 'early';
 }
 
 // a paid booking is confirmed by its payment, the mentor never has to accept it
@@ -67,6 +67,19 @@ export const awaitsPayment = (s: Session) => s.status === 'PENDING' && isPaidSes
 export const needsMentorAnswer = (s: Session) => s.status === 'PENDING' && !isPaidSession(s);
 
 export const awaitsMeetingLink = (s: Session, now: Date = new Date()) => s.status === 'CONFIRMED' && !s.meetingUrl && !hasEnded(s, now);
+
+// the mentor closes a session once the meeting has begun
+export const canMarkDone = (s: Session, now: Date = new Date()) => s.status === 'CONFIRMED' && hasStarted(s, now);
+
+// sessions the mentor is reminded to mark done and write notes for
+export const awaitsCompletion = (s: Session, now: Date = new Date()) => s.status === 'CONFIRMED' && hasEnded(s, now);
+
+export function sessionNotesError(notes: string): string | null {
+  const length = notes.trim().length;
+  if (!length) return 'Write a few notes for the student.';
+  if (length > SESSION_NOTES_MAX_LENGTH) return `Keep the notes under ${SESSION_NOTES_MAX_LENGTH} characters.`;
+  return null;
+}
 
 // after a PayHere return the booking flips to confirmed once the api hears from PayHere; give up after a while
 export function sessionPollInterval(

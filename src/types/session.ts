@@ -30,6 +30,8 @@ export interface Session {
   expiresAt?: string | null;
   // set when the session belongs to a long term mentorship
   mentorshipId?: string | null;
+  // what the mentor wrote for the student when marking the session done
+  notes?: string | null;
 }
 
 // the signed in person looking at a session, a mentor also has a profile id

@@ -8,11 +8,12 @@ import {
   REVIEW_MIN_LENGTH,
 } from '@/config/constants';
 import {
+  awaitsCompletion,
   awaitsPayment,
+  canMarkDone,
   canCancel,
   canJoin,
   isInsideChangeWindow,
-  isInLinkWindow,
   isJoinableMeetingUrl,
   isSessionMentor,
   joinState,
@@ -20,7 +21,9 @@ import {
   mentoredStudents,
   needsMentorAnswer,
   nextSessionWith,
+  sessionNotesError,
   sessionPollInterval,
+  sharesMeetingLink,
   validateReview,
   validateTask,
 } from './sessions';
@@ -88,7 +91,7 @@ describe('session actions', () => {
     startsAt: hoursFromNow(startHours), endsAt: hoursFromNow(startHours + 1),
   });
 
-  it('reveals the meeting link one hour before the start and closes it after the end', () => {
+  it('opens Join one hour before the start and closes it after the end', () => {
     expect(joinState(session('CONFIRMED', 2), now)).toBe('early');
     expect(joinState(session('CONFIRMED', 1.01), now)).toBe('early');
     expect(joinState(session('CONFIRMED', 1), now)).toBe('open');
@@ -100,8 +103,8 @@ describe('session actions', () => {
     expect(joinState(session('COMPLETED', -2), now)).toBe('unavailable');
   });
 
-  it('treats a hidden link before the reveal as expected and a missing one after it as missing', () => {
-    expect(joinState(session('CONFIRMED', 5, null), now)).toBe('early');
+  it('treats a confirmed session without a link as missing at any time', () => {
+    expect(joinState(session('CONFIRMED', 5, null), now)).toBe('missing');
     expect(joinState(session('CONFIRMED', 0.2, null), now)).toBe('missing');
     expect(joinState(session('CONFIRMED', -2, null), now)).toBe('ended');
   });
@@ -113,11 +116,26 @@ describe('session actions', () => {
   });
 
   it('finds sessions whose student already has the link', () => {
-    expect(isInLinkWindow(session('CONFIRMED', 0.5), now)).toBe(true);
-    expect(isInLinkWindow(session('CONFIRMED', -0.5), now)).toBe(true);
-    expect(isInLinkWindow(session('CONFIRMED', 3), now)).toBe(false);
-    expect(isInLinkWindow(session('CONFIRMED', -2), now)).toBe(false);
-    expect(isInLinkWindow(session('CANCELLED', 0.5), now)).toBe(false);
+    expect(sharesMeetingLink(session('CONFIRMED', 72), now)).toBe(true);
+    expect(sharesMeetingLink(session('CONFIRMED', -0.5), now)).toBe(true);
+    expect(sharesMeetingLink(session('CONFIRMED', -2), now)).toBe(false);
+    expect(sharesMeetingLink(session('PENDING', 3), now)).toBe(false);
+    expect(sharesMeetingLink(session('CANCELLED', 0.5), now)).toBe(false);
+  });
+
+  it('lets the mentor mark a session done once it has started and reminds them after it ends', () => {
+    expect(canMarkDone(session('CONFIRMED', 1), now)).toBe(false);
+    expect(canMarkDone(session('CONFIRMED', -0.5), now)).toBe(true);
+    expect(canMarkDone(session('COMPLETED', -2), now)).toBe(false);
+    expect(awaitsCompletion(session('CONFIRMED', -0.5), now)).toBe(false);
+    expect(awaitsCompletion(session('CONFIRMED', -2), now)).toBe(true);
+    expect(awaitsCompletion(session('CANCELLED', -2), now)).toBe(false);
+  });
+
+  it('requires notes for the student within the limit', () => {
+    expect(sessionNotesError('   ')).toMatch(/write a few notes/i);
+    expect(sessionNotesError('Covered CV structure.')).toBeNull();
+    expect(sessionNotesError('x'.repeat(2001))).toMatch(/under 2000/i);
   });
 
   it('only lets the mentor and the student of the booking join', () => {

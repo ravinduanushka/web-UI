@@ -9,15 +9,17 @@ import { AsyncContent } from '@/components/common/AsyncContent';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
+import { CopyLinkButton } from '@/components/common/CopyLinkButton';
 import { JoinMeetingButton } from '@/components/booking/JoinMeetingButton';
 import { ChangeTimeSlotDialog } from '@/components/booking/ChangeTimeSlotDialog';
 import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { SessionCard } from '@/components/booking/SessionCard';
 import { SessionsWeekView } from '@/components/sessions/SessionsWeekView';
 import { useMySessions, useRespondToRequest } from '@/data/sessions';
+import { isFeatureOn } from '@/config/features';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
 import { cn } from '@/lib/cn';
-import { awaitsPayment, canReschedule, joinState, needsMentorAnswer, sortByStart } from '@/lib/sessions';
+import { awaitsCompletion, awaitsPayment, canReschedule, joinState, needsMentorAnswer, sortByStart } from '@/lib/sessions';
 import { paths } from '@/app/paths';
 
 type ViewerRole = 'STUDENT' | 'MENTOR';
@@ -98,6 +100,9 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
         {meeting.canJoinNow(session) && (
           <JoinMeetingButton size="sm" url={session.meetingUrl} onJoin={() => meeting.onJoin(session)}>Join</JoinMeetingButton>
         )}
+        {meeting.isParticipant(session) && joinState(session, meeting.now) === 'early' && session.meetingUrl && (
+          <CopyLinkButton url={session.meetingUrl} label="Copy meeting link" />
+        )}
         {meeting.isParticipant(session) && joinState(session, meeting.now) === 'missing' && (
           <span className="text-xs text-ink-secondary">No meeting link yet</span>
         )}
@@ -108,6 +113,7 @@ export default function SessionsPage({ role }: { role: ViewerRole }) {
         )}
         <Button asChild size="sm" variant="secondary"><Link to={area.session(session.id)}>View details</Link></Button>
         {student && session.status === 'COMPLETED' && !session.reviewed && <Badge tone="brand">Waiting for your review</Badge>}
+        {!student && isFeatureOn('mentorCompletion') && awaitsCompletion(session, meeting.now) && <Badge tone="brand">Mark as done and add notes</Badge>}
       </>
     );
   }

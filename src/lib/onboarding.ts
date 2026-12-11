@@ -2,6 +2,7 @@ import { MAX_BIO_LENGTH, MAX_EXPERIENCE_YEARS } from '@/config/constants';
 import { ACADEMIC_YEARS } from '@/config/options';
 import type { NewAccount, OnboardingDetails, OnboardingRole } from '@/types';
 import type { FieldErrors } from './profile';
+import { meetingUrlError } from './sessions';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 
@@ -38,11 +39,12 @@ export function readOnboardingForm(role: OnboardingRole, form: FormData, account
     industry: text(form, 'field'),
     experienceYears: wholeNumber(text(form, 'experience')),
     bio: text(form, 'bio'),
+    ...(form.has('meetingUrl') ? { meetingUrl: text(form, 'meetingUrl') } : {}),
   };
 }
 
 export type OnboardingField =
-  | 'firstName' | 'lastName' | 'university' | 'faculty' | 'academicYear' | 'title' | 'organization' | 'industry' | 'experienceYears' | 'bio';
+  | 'firstName' | 'lastName' | 'university' | 'faculty' | 'academicYear' | 'title' | 'organization' | 'industry' | 'experienceYears' | 'bio' | 'meetingUrl';
 
 export type OnboardingErrors = FieldErrors<OnboardingField>;
 
@@ -65,5 +67,9 @@ export function validateOnboarding(d: OnboardingDetails, askedForName = true) {
   }
   if (!d.bio.trim()) errors.bio = 'Tell students about your background';
   else if (d.bio.length > MAX_BIO_LENGTH) errors.bio = `Keep this under ${MAX_BIO_LENGTH} characters`;
+  if (d.meetingUrl !== undefined) {
+    const problem = d.meetingUrl ? meetingUrlError(d.meetingUrl) : 'Add the link students use to join your sessions';
+    if (problem) errors.meetingUrl = problem;
+  }
   return errors;
 }

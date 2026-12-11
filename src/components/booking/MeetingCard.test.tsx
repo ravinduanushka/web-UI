@@ -31,22 +31,29 @@ describe('MeetingCard', () => {
     expect(onJoin).toHaveBeenCalledOnce();
   });
 
-  it('tells the student when the link arrives and shows nothing before then', () => {
-    renderCard({ session: session({ ...later, meetingUrl: null }) });
-    expect(screen.getByText(/appears here 1 hour before the start/i)).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull();
+  it('shows the student the link and time as soon as the session is confirmed, with Join opening later', () => {
+    renderCard({ session: session(later) });
+    expect(screen.getByText('https://zoom.us/j/123')).toBeTruthy();
+    expect(screen.getByText(/join opens 1 hour before/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /copy meeting link/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /join opens soon/i }).hasAttribute('disabled')).toBe(true);
   });
 
-  it('tells the student when the mentor has not added a link inside the last hour', () => {
-    renderCard({ session: session({ meetingUrl: null }) });
+  it('keeps the link hidden until the payment confirms the session', () => {
+    renderCard({ session: session({ ...later, status: 'PENDING' }) });
+    expect(screen.getByText(/once the payment is confirmed/i)).toBeTruthy();
+    expect(screen.queryByText('https://zoom.us/j/123')).toBeNull();
+  });
+
+  it('tells the student when the mentor has not added a link', () => {
+    renderCard({ session: session({ ...later, meetingUrl: null }) });
     expect(screen.getByText(/nimal has not added a meeting link yet/i)).toBeTruthy();
   });
 
   it('always shows the mentor their own link with a way to change it', () => {
     renderCard({ session: session(later), isMentor: true, linkSettingsPath: '/mentor/profile#meeting-link' });
     expect(screen.getByText('https://zoom.us/j/123')).toBeTruthy();
-    expect(screen.getByText(/kasun gets this link 1 hour before the start/i)).toBeTruthy();
+    expect(screen.getByText(/kasun already has this link/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: /join opens soon/i }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('link', { name: /change link/i }).getAttribute('href')).toBe('/mentor/profile#meeting-link');
   });

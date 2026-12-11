@@ -34,3 +34,26 @@ describe('SessionActions slot changes', () => {
     expect(screen.queryByRole('button', { name: /change time slot/i })).toBeNull();
   });
 });
+
+describe('SessionActions completion', () => {
+  const started = { ...session, startsAt: '2026-11-01T07:00:00Z', endsAt: '2026-11-01T08:00:00Z' };
+
+  it('asks the mentor to mark an ended session done when mentors complete', () => {
+    const h = handlers();
+    render(<SessionActions session={started} viewerRole="MENTOR" completedBy="MENTOR" now={now} {...h} />);
+    expect(screen.getByText(/this session has ended/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /mark as done and add notes/i }));
+    expect(h.onComplete).toHaveBeenCalledOnce();
+  });
+
+  it('tells the student the mentor closes the session', () => {
+    render(<SessionActions session={started} viewerRole="STUDENT" completedBy="MENTOR" now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: /mark as/i })).toBeNull();
+    expect(screen.getByText(/nimal marks the session as done/i)).toBeTruthy();
+  });
+
+  it('keeps student completion when mentors do not complete', () => {
+    render(<SessionActions session={started} viewerRole="MENTOR" now={now} {...handlers()} />);
+    expect(screen.queryByRole('button', { name: /mark as/i })).toBeNull();
+  });
+});

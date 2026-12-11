@@ -6,11 +6,13 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { CANCELLATION_WINDOW_HOURS } from '@/config/constants';
 import { canMessageAbout } from '@/data/messages';
 import { formatDateTime } from '@/lib/format';
-import { awaitsPayment, canCancel, canReschedule, hasStarted, needsMentorAnswer } from '@/lib/sessions';
+import { awaitsPayment, canCancel, canMarkDone, canReschedule, hasEnded, hasStarted, needsMentorAnswer } from '@/lib/sessions';
 
 interface SessionActionsProps {
   session: Session;
   viewerRole: 'STUDENT' | 'MENTOR';
+  // who closes a session once it has started
+  completedBy?: 'STUDENT' | 'MENTOR';
   accepting?: boolean;
   completing?: boolean;
   messaging?: boolean;
@@ -30,7 +32,7 @@ function Hint({ children }: { children: string }) {
 
 // every action the viewer can take on this session, with the reason when one is not available
 export function SessionActions(props: SessionActionsProps) {
-  const { session, viewerRole, accepting, completing, messaging, now = new Date() } = props;
+  const { session, viewerRole, completedBy = 'STUDENT', accepting, completing, messaging, now = new Date() } = props;
   const student = viewerRole === 'STUDENT';
   const other = student ? 'mentor' : 'student';
   const pending = session.status === 'PENDING';
@@ -66,8 +68,20 @@ export function SessionActions(props: SessionActionsProps) {
           </p>
         )}
 
-        {confirmed && student && hasStarted(session, now) && (
-          <Button className="w-full" loading={completing} onClick={props.onComplete}><CheckCircle2 /> Mark as completed</Button>
+        {canMarkDone(session, now) && viewerRole === completedBy && (
+          <>
+            {!student && hasEnded(session, now) && (
+              <p className="rounded-xl bg-brand-soft p-3 text-sm text-ink">
+                This session has ended. Mark it as done and add notes for {session.studentName}.
+              </p>
+            )}
+            <Button className="w-full" loading={completing} onClick={props.onComplete}>
+              <CheckCircle2 /> {student ? 'Mark as completed' : 'Mark as done and add notes'}
+            </Button>
+          </>
+        )}
+        {canMarkDone(session, now) && student && completedBy === 'MENTOR' && (
+          <Hint>{`${session.mentorName} marks the session as done and adds notes for you. Then you can review it.`}</Hint>
         )}
 
         {(pending || confirmed) && (

@@ -15,7 +15,9 @@ import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { ChangeTimeSlotDialog } from '@/components/booking/ChangeTimeSlotDialog';
 import { ReviewDialog } from '@/components/booking/ReviewDialog';
 import { SessionStatusBadge } from '@/components/booking/SessionStatusBadge';
+import { CompleteSessionDialog } from '@/components/sessions/CompleteSessionDialog';
 import { SessionActions } from '@/components/sessions/SessionActions';
+import { SessionNotesCard } from '@/components/sessions/SessionNotesCard';
 import { SessionPlan } from '@/components/sessions/SessionPlan';
 import { TaskDialog } from '@/components/sessions/TaskDialog';
 import { useSession } from '@/auth/session';
@@ -31,10 +33,10 @@ import {
   useSessionDetails,
   useSessionLoadCount,
 } from '@/data/sessions';
-import { MEETING_LINK_REVEAL_MINUTES, PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
+import { PAYMENT_CONFIRM_MAX_CHECKS } from '@/config/constants';
 import { isFeatureOn } from '@/config/features';
 import { useMeetingJoin } from '@/hooks/useMeetingJoin';
-import { durationLabel, formatPrice, formatSessionTime } from '@/lib/format';
+import { formatPrice, formatSessionTime } from '@/lib/format';
 import { PAYMENT_RETURN_PARAM, paymentReturnUrl, submitPayhereCheckout } from '@/lib/payhere';
 import { paths } from '@/app/paths';
 
@@ -180,7 +182,9 @@ function PaymentAndRefundCard({ session }: { session: Session }) {
   );
 }
 
-type OpenDialog = 'cancel' | 'decline' | 'reschedule' | 'review' | null;
+type OpenDialog = 'cancel' | 'decline' | 'reschedule' | 'review' | 'complete' | null;
+
+const completedBy = isFeatureOn('mentorCompletion') ? 'MENTOR' : 'STUDENT';
 
 interface PaymentReturn {
   checking: boolean;
@@ -200,10 +204,10 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
   const [notice, setNotice] = useState<string | null>(null);
   const student = role === 'STUDENT';
   const otherName = student ? session.mentorName : session.studentName;
-  const error = respond.error ?? complete.error ?? startConversation.error;
+  const error = respond.error ?? (dialog === 'complete' ? null : complete.error) ?? startConversation.error;
 
   function open(next: OpenDialog) {
-    [cancel, respond, review].forEach((m) => m.reset());
+    [cancel, respond, review, complete].forEach((m) => m.reset());
     setNotice(null);
     setDialog(next);
   }
@@ -261,20 +265,26 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
           ) : (
             <Skeleton className="h-36" />
           )}
+          {session.notes && <SessionNotesCard notes={session.notes} title={student ? `Notes from ${session.mentorName}` : `Your notes for ${session.studentName}`} />}
           {student && <PaymentAndRefundCard session={session} />}
           {isFeatureOn('sessionTasks') && <PlanSection session={session} role={role} />}
         </div>
         <SessionActions
           session={session}
           viewerRole={role}
+          completedBy={completedBy}
           accepting={respond.isPending}
           completing={complete.isPending}
           messaging={startConversation.isPending}
-          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and gets your meeting link ${durationLabel(MEETING_LINK_REVEAL_MINUTES)} before the start.`) })}
+          onAccept={() => respond.mutate({ requestId: session.id, accept: true }, { onSuccess: finish(`Accepted. ${session.studentName} is notified and gets your meeting link.`) })}
           onDecline={() => open('decline')}
           onCancel={() => open('cancel')}
           onReschedule={() => open('reschedule')}
-          onComplete={() => complete.mutate(session.id, { onSuccess: finish('Marked as completed. You can now review the session.') })}
+          onComplete={() =>
+            completedBy === 'MENTOR'
+              ? open('complete')
+              : complete.mutate({ sessionId: session.id }, { onSuccess: finish('Marked as completed. You can now review the session.') })
+          }
           onReview={() => open('review')}
           onMessage={message}
         />
@@ -304,6 +314,17 @@ function SessionDetails({ session, role, paymentReturn }: { session: Session; ro
       )}
       {dialog === 'reschedule' && (
         <ChangeTimeSlotDialog session={session} onClose={() => setDialog(null)} onDone={finish('Session time changed.')} />
+      )}
+      {dialog === 'complete' && (
+        <CompleteSessionDialog
+          studentName={session.studentName}
+          saving={complete.isPending}
+          saveError={complete.error?.message}
+          onClose={() => setDialog(null)}
+          onSubmit={(notes) =>
+            complete.mutate({ sessionId: session.id, notes }, { onSuccess: finish(`Session marked as done. ${session.studentName} has your notes.`) })
+          }
+        />
       )}
       {dialog === 'review' && (
         <ReviewDialog

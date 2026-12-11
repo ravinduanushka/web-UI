@@ -54,6 +54,8 @@ export interface AdminBookingResponse {
   priceCents: number;
   cancellationReason: string | null;
   meetingProvider: string | null;
+  // not sent by the api yet, see docs/API_HANDOFF.md
+  meetingUrl?: string | null;
   actualStart: string | null;
   actualEnd: string | null;
   paymentStatus: PaymentStatus | null;
@@ -174,6 +176,7 @@ export const toAdminBooking = (b: AdminBookingResponse): AdminBooking => ({
   price: fromCents(b.priceCents),
   cancellationReason: b.cancellationReason,
   meetingProvider: b.meetingProvider,
+  meetingUrl: b.meetingUrl ?? null,
   actualStart: b.actualStart,
   actualEnd: b.actualEnd,
   paymentStatus: b.paymentStatus,
