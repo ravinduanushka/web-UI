@@ -13,12 +13,12 @@ interface BrandLogoProps {
   className?: string;
 }
 
-/** Logo mark + wordmark, linking home. Uses the user's logo from the public directory. */
+/** "M." logo mark, linking home. Uses the logo from the public directory. */
 export function BrandLogo({ size = 'md', className }: BrandLogoProps) {
   return (
     <Link to={paths.home} className={cn('inline-flex items-center', className)}>
       <img
-        src="/brand/mentorconnect-wordmark.png"
+        src="/brand/mentorconnect-m-mark.png"
         alt="MentorConnect"
         className={cn('object-contain', sizes[size])}
       />
