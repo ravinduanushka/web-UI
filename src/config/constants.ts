@@ -78,3 +78,7 @@ export const PAYMENT_CONFIRM_POLL_MS = 3_000;
 export const PAYMENT_CONFIRM_MAX_CHECKS = 20;
 // highest price per session a mentor can set, guards against typos with extra zeros
 export const MAX_SESSION_PRICE = 100_000;
+
+// WhatsApp business chat for support, digits only with the country code, override with VITE_WHATSAPP_NUMBER
+export const WHATSAPP_NUMBER = (import.meta.env.VITE_WHATSAPP_NUMBER ?? '94787830737').replace(/\D/g, '');
+export const WHATSAPP_GREETING = 'Hello MentorConnect, I need some help.';
