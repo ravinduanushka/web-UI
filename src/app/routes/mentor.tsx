@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Calendar, CalendarClock, Handshake, LayoutDashboard, MessageSquare, User, Users } from 'lucide-react';
+import { Calendar, CalendarClock, Handshake, LayoutDashboard, MessageSquare, User, Users, Wallet } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { isFeatureOn } from '@/config/features';
 import type { AreaRoute, RoleArea } from './types';
@@ -12,6 +12,7 @@ const MentorStudentsPage = lazy(() => import('@/pages/mentor/MentorStudentsPage'
 const MessagesPage = lazy(() => import('@/pages/shared/MessagesPage'));
 const AvailabilityPage = lazy(() => import('@/pages/mentor/AvailabilityPage'));
 const EditMentorProfilePage = lazy(() => import('@/pages/mentor/EditMentorProfilePage'));
+const MentorPaymentsPage = lazy(() => import('@/pages/mentor/MentorPaymentsPage'));
 
 // waits for the mentorship api, see config/features.ts
 const mentorships: AreaRoute[] = isFeatureOn('mentorships')
@@ -29,6 +30,7 @@ export const mentorArea: RoleArea = {
     ...mentorships,
     { path: paths.mentorArea.availability, element: <AvailabilityPage />, nav: { label: 'Availability', icon: CalendarClock } },
     { path: paths.mentorArea.students, element: <MentorStudentsPage />, nav: { label: 'Students', icon: Users } },
+    { path: paths.mentorArea.payments, element: <MentorPaymentsPage />, nav: { label: 'Payments', icon: Wallet } },
     {
       path: paths.mentorArea.messages,
       element: <MessagesPage emptyHint="Conversations with your students appear here." contactNoun="students" />,

@@ -155,12 +155,25 @@ export interface AdminPayment {
   studentEmail: string;
   mentorName: string;
   amount: number;
+  // LKR 500 kept by MentorConnect, the rest goes to the mentor
+  platformFee: number;
+  mentorEarning: number;
   provider: string;
   transactionId: string | null;
   status: PaymentStatus;
   paidAt: string | null;
   createdAt: string;
   refund: Pick<AdminRefund, 'id' | 'status' | 'amount'> | null;
+}
+
+// one payment opened from the admin payments list
+export interface AdminPaymentDetail extends Omit<AdminPayment, 'refund'> {
+  orderId: string | null;
+  studentPhone: string | null;
+  mentorUserId: string | null;
+  mentorEmail: string | null;
+  booking: { id: string; topic: string; status: AdminBookingStatus; startsAt: string; endsAt: string } | null;
+  refund: (Pick<AdminRefund, 'id' | 'status' | 'amount' | 'reason' | 'adminNote' | 'createdAt' | 'processedAt'>) | null;
 }
 
 export interface ActivityEntry {

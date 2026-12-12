@@ -34,6 +34,7 @@ export const paths = {
     mentorships: '/mentor/mentorships',
     availability: '/mentor/availability',
     students: '/mentor/students',
+    payments: '/mentor/payments',
     messages: '/mentor/messages',
     conversation: (id: string) => `/mentor/messages?c=${encodeURIComponent(id)}`,
     profile: '/mentor/profile',

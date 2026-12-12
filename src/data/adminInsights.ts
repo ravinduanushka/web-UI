@@ -8,6 +8,7 @@ import type {
   AdminList,
   AdminListFilters,
   AdminPayment,
+  AdminPaymentDetail,
   AdminRange,
   AdminRefund,
   AdminUserDetail,
@@ -83,12 +84,31 @@ interface AdminPaymentResponse {
   studentEmail: string | null;
   mentorName: string | null;
   amountCents: number;
+  platformFeeCents: number;
+  mentorEarningCents: number;
   provider: string;
   transactionId: string | null;
   status: PaymentStatus;
   paidAt: string | null;
   createdAt: string;
   refund: { id: string; status: RefundStatus; amountCents: number } | null;
+}
+
+interface AdminPaymentDetailResponse extends Omit<AdminPaymentResponse, 'refund'> {
+  orderId: string | null;
+  studentPhone: string | null;
+  mentorUserId: string | null;
+  mentorEmail: string | null;
+  booking: { id: string; topic: string | null; status: AdminBookingStatus; scheduledStart: string; scheduledEnd: string } | null;
+  refund: {
+    id: string;
+    status: RefundStatus;
+    amountCents: number;
+    reason: string | null;
+    adminNote: string | null;
+    createdAt: string;
+    processedAt: string | null;
+  } | null;
 }
 
 interface ActivityResponse {
@@ -204,12 +224,38 @@ const toPayment = (p: AdminPaymentResponse): AdminPayment => ({
   studentEmail: p.studentEmail ?? '',
   mentorName: p.mentorName ?? 'Mentor',
   amount: fromCents(p.amountCents),
+  platformFee: fromCents(p.platformFeeCents),
+  mentorEarning: fromCents(p.mentorEarningCents),
   provider: p.provider,
   transactionId: p.transactionId,
   status: p.status,
   paidAt: p.paidAt,
   createdAt: p.createdAt,
   refund: p.refund ? { id: p.refund.id, status: p.refund.status, amount: fromCents(p.refund.amountCents) } : null,
+});
+
+const toPaymentDetail = (p: AdminPaymentDetailResponse): AdminPaymentDetail => ({
+  ...toPayment({ ...p, refund: null }),
+  orderId: p.orderId,
+  studentPhone: p.studentPhone,
+  mentorUserId: p.mentorUserId,
+  mentorEmail: p.mentorEmail,
+  booking: p.booking && {
+    id: p.booking.id,
+    topic: p.booking.topic ?? 'Mentoring session',
+    status: p.booking.status,
+    startsAt: p.booking.scheduledStart,
+    endsAt: p.booking.scheduledEnd,
+  },
+  refund: p.refund && {
+    id: p.refund.id,
+    status: p.refund.status,
+    amount: fromCents(p.refund.amountCents),
+    reason: p.refund.reason,
+    adminNote: p.refund.adminNote,
+    createdAt: p.refund.createdAt,
+    processedAt: p.refund.processedAt,
+  },
 });
 
 export const toActivity = (a: ActivityResponse): ActivityEntry => ({
@@ -290,6 +336,7 @@ export const adminInsightsApi = {
   user: (userId: string) => api<AdminUserResponse>(`/api/admin/users/${userId}`).then(toUserDetail),
   bookings: (filters: AdminListFilters) => listPage('/api/admin/bookings', filters, toAdminBooking),
   payments: (filters: AdminListFilters) => listPage('/api/admin/payments', filters, toPayment),
+  payment: (paymentId: string) => api<AdminPaymentDetailResponse>(`/api/admin/payments/${paymentId}`).then(toPaymentDetail),
   activity: (filters: AdminListFilters) => listPage('/api/admin/activity', filters, toActivity),
 
   // live today, the admin sees every student's refund requests
@@ -312,6 +359,8 @@ export const useAdminBookings = (filters: AdminListFilters) =>
   useQuery({ queryKey: keys.adminBookings(filters), queryFn: () => adminInsightsApi.bookings(filters), ...listOptions });
 export const useAdminPayments = (filters: AdminListFilters, enabled = true) =>
   useQuery({ queryKey: keys.adminPayments(filters), queryFn: () => adminInsightsApi.payments(filters), enabled, ...listOptions });
+export const useAdminPayment = (paymentId: string | null) =>
+  useQuery({ queryKey: keys.adminPayment(paymentId ?? ''), queryFn: () => adminInsightsApi.payment(paymentId!), enabled: !!paymentId });
 export const useAdminActivity = (filters: AdminListFilters) =>
   useQuery({ queryKey: keys.adminActivity(filters), queryFn: () => adminInsightsApi.activity(filters), ...listOptions });
 export const useAdminRefunds = () => useQuery({ queryKey: keys.adminRefunds, queryFn: adminInsightsApi.refunds });

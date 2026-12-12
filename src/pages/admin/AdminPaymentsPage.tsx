@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { Check, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
-import type { AdminRange, AdminRefund, ManagedUser } from '@/types';
+import { Check, Eye, ReceiptText, Undo2, Wallet, X } from 'lucide-react';
+import type { AdminPayment, AdminRange, AdminRefund, ManagedUser } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -17,6 +17,7 @@ import { ReasonDialog } from '@/components/booking/ReasonDialog';
 import { RangeSelect } from '@/components/admin/RangeSelect';
 import { ResultCount } from '@/components/admin/ResultCount';
 import { paymentColumns } from '@/components/admin/adminColumns';
+import { PaymentDetailDialog } from '@/components/admin/PaymentDetailDialog';
 import { useManagedUsers } from '@/data/admin';
 import { useAdminPayments, useAdminRefunds, useDecideRefund } from '@/data/adminInsights';
 import { isFeatureOn } from '@/config/features';
@@ -145,6 +146,20 @@ function AllPayments() {
   const [range, setRange] = useState<AdminRange>('30d');
   const [status, setStatus] = useState('ALL');
   const payments = useAdminPayments({ range, status });
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const columns: DataColumn<AdminPayment>[] = [
+    ...paymentColumns(paths.admin.user),
+    {
+      key: 'details',
+      header: 'Details',
+      cell: (p) => (
+        <Button size="sm" variant="secondary" onClick={() => setOpenId(p.id)} aria-label={`Open payment details for ${p.studentName}`}>
+          <Eye /> View
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <>
@@ -164,19 +179,23 @@ function AllPayments() {
         {({ items, total }) => {
           if (items.length === 0) return <EmptyState icon={ReceiptText} title="No payments in this range" />;
           const sum = (pick: (s: string) => boolean) => items.filter((p) => pick(p.status)).reduce((t, p) => t + p.amount, 0);
+          const platformFees = items.filter((p) => p.status === 'PAID').reduce((t, p) => t + p.platformFee, 0);
           return (
             <>
-              <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard label="Received" value={formatPrice(sum((s) => s === 'PAID'))} />
+                <StatCard label="Platform earnings" value={formatPrice(platformFees)} hint="LKR 500 per paid session" />
                 <StatCard label="Refunded" value={formatPrice(sum((s) => s === 'REFUNDED'))} />
                 <StatCard label="Failed payments" value={items.filter((p) => p.status === 'FAILED').length} />
               </div>
               <ResultCount shown={items.length} total={total} noun="payments" />
-              <DataTable caption="Payments" columns={paymentColumns(paths.admin.user)} rows={items} rowKey={(p) => p.id} />
+              <DataTable caption="Payments" columns={columns} rows={items} rowKey={(p) => p.id} />
             </>
           );
         }}
       </AsyncContent>
+
+      <PaymentDetailDialog paymentId={openId} onClose={() => setOpenId(null)} />
     </>
   );
 }

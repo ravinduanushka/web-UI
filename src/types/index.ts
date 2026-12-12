@@ -8,3 +8,4 @@ export type * from './message';
 export type * from './profile';
 export type * from './notification';
 export type * from './mentorship';
+export type * from './payment';
