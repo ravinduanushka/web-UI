@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { AsyncContent } from '@/components/common/AsyncContent';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
+import { BankAccountSection } from '@/components/profile/BankAccountSection';
 import { MeetingLinkSection, MEETING_LINK_SECTION_ID } from '@/components/profile/MeetingLinkSection';
 import { MentorProfileForm } from '@/components/profile/MentorProfileForm';
 import { useSession } from '@/auth/session';
@@ -78,6 +79,9 @@ export default function EditMentorProfilePage() {
           <MeetingLinkPanel />
         </div>
       )}
+      <div className="mb-6">
+        <BankAccountSection />
+      </div>
       <AsyncContent query={mentor} loading={<ListSkeleton rows={4} rowClassName="h-48" />}>
         {(data) => {
           const profile = data ?? blankMentor(user);

@@ -1,10 +1,15 @@
-import type { ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { CheckCircle2, Landmark } from 'lucide-react';
+import type { AdminPaymentDetail } from '@/types';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Input } from '@/components/ui/Input';
 import { AsyncContent } from '@/components/common/AsyncContent';
+import { FormField } from '@/components/common/FormField';
 import { ListSkeleton } from '@/components/common/ListSkeleton';
-import { useAdminPayment } from '@/data/adminInsights';
+import { useAdminPayment, useMarkPayout } from '@/data/adminInsights';
 import { formatDate, formatPrice, formatSessionTime, formatTime } from '@/lib/format';
 import { adminBookingStatusMeta, paymentStatusMeta, refundStatusMeta } from '@/lib/status';
 import { paths } from '@/app/paths';
@@ -16,11 +21,12 @@ interface PaymentDetailDialogProps {
 
 const dateTime = (iso: string) => `${formatDate(iso)} · ${formatTime(iso)}`;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, after }: { title: string; children: ReactNode; after?: ReactNode }) {
   return (
     <section className="rounded-2xl border border-line p-4">
       <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
       <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-2 text-sm">{children}</dl>
+      {after}
     </section>
   );
 }
@@ -31,6 +37,91 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-ink-muted">{label}</dt>
       <dd className="min-w-0 break-words text-ink">{children}</dd>
     </>
+  );
+}
+
+// the admin sends the mentor's share by bank transfer, then records the bank reference here
+function MentorPayout({ payment: p }: { payment: AdminPaymentDetail }) {
+  const mark = useMarkPayout();
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const bank = p.mentorBankAccount;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (reference.trim().length < 3) {
+      setError('Enter the bank transfer reference (at least 3 characters)');
+      return;
+    }
+    setError(null);
+    mark.mutate({ paymentId: p.id, reference, note });
+  }
+
+  const canMark = !p.payout && p.status === 'PAID' && p.mentorEarning > 0;
+  const form = canMark && (
+    <div className="mt-4 space-y-3 rounded-xl bg-surface-subtle p-3">
+      <p className="text-sm text-ink-secondary">
+        Send {formatPrice(p.mentorEarning)} to the account above with your online banking, then record the transfer here. The mentor sees it on their Payments page.
+      </p>
+      <form noValidate onSubmit={submit} className="space-y-3">
+        <FormField htmlFor="payout-reference" label="Bank transfer reference" required error={error ?? undefined}>
+          <Input
+            id="payout-reference"
+            value={reference}
+            maxLength={100}
+            placeholder="e.g. BOC-TRX-000123"
+            disabled={mark.isPending}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'payout-reference-error' : undefined}
+            onChange={(e) => setReference(e.target.value)}
+          />
+        </FormField>
+        <FormField htmlFor="payout-note" label="Note (optional)">
+          <Input id="payout-note" value={note} maxLength={500} disabled={mark.isPending} onChange={(e) => setNote(e.target.value)} />
+        </FormField>
+        {mark.error && <p role="alert" className="text-sm text-accent">{mark.error.message}</p>}
+        <Button type="submit" loading={mark.isPending}>
+          <Landmark /> Mark as paid to mentor
+        </Button>
+      </form>
+    </div>
+  );
+
+  return (
+    <Section title="Mentor payout" after={form}>
+      <Row label="Mentor gets"><span className="font-semibold tabular-nums">{formatPrice(p.mentorEarning)}</span></Row>
+      {bank ? (
+        <>
+          <Row label="Bank">{bank.bankName}</Row>
+          <Row label="Branch">{bank.branch}</Row>
+          <Row label="Account name">{bank.accountName}</Row>
+          <Row label="Account number"><span className="font-medium tabular-nums">{bank.accountNumber}</span></Row>
+        </>
+      ) : (
+        <Row label="Bank">
+          <span className="text-accent">The mentor has not added bank details yet. Ask them to add them in their Profile.</span>
+        </Row>
+      )}
+      {p.payout ? (
+        <>
+          <Row label="Status">
+            <span className="flex items-center gap-1.5 font-medium text-success">
+              <CheckCircle2 className="size-4" aria-hidden /> Paid to the mentor
+            </span>
+          </Row>
+          <Row label="Amount sent"><span className="tabular-nums">{formatPrice(p.payout.amount)}</span></Row>
+          <Row label="Reference">{p.payout.reference}</Row>
+          {p.payout.note && <Row label="Note">{p.payout.note}</Row>}
+          <Row label="Paid on">{dateTime(p.payout.paidAt)}</Row>
+          {p.payout.paidByName && <Row label="Recorded by">{p.payout.paidByName}</Row>}
+        </>
+      ) : (
+        <Row label="Status">
+          <span className="text-ink-secondary">{canMark ? 'Not paid to the mentor yet' : 'Nothing to pay out until the payment is paid.'}</span>
+        </Row>
+      )}
+    </Section>
   );
 }
 
@@ -64,6 +155,8 @@ export function PaymentDetailDialog({ paymentId, onClose }: PaymentDetailDialogP
                   </Row>
                 )}
               </Section>
+
+              <MentorPayout payment={p} />
 
               <Section title="Payment">
                 <Row label="Provider">{p.provider}</Row>

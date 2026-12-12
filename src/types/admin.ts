@@ -164,16 +164,27 @@ export interface AdminPayment {
   paidAt: string | null;
   createdAt: string;
   refund: Pick<AdminRefund, 'id' | 'status' | 'amount'> | null;
+  // set once an admin recorded the bank transfer of the mentor's share
+  payout: { id: string; paidAt: string } | null;
+}
+
+export interface MentorBankAccount {
+  bankName: string;
+  branch: string;
+  accountName: string;
+  accountNumber: string;
 }
 
 // one payment opened from the admin payments list
-export interface AdminPaymentDetail extends Omit<AdminPayment, 'refund'> {
+export interface AdminPaymentDetail extends Omit<AdminPayment, 'refund' | 'payout'> {
   orderId: string | null;
   studentPhone: string | null;
   mentorUserId: string | null;
   mentorEmail: string | null;
   booking: { id: string; topic: string; status: AdminBookingStatus; startsAt: string; endsAt: string } | null;
   refund: (Pick<AdminRefund, 'id' | 'status' | 'amount' | 'reason' | 'adminNote' | 'createdAt' | 'processedAt'>) | null;
+  payout: { id: string; amount: number; reference: string; note: string | null; paidAt: string; paidByName: string | null } | null;
+  mentorBankAccount: MentorBankAccount | null;
 }
 
 export interface ActivityEntry {

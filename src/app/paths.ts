@@ -39,6 +39,7 @@ export const paths = {
     conversation: (id: string) => `/mentor/messages?c=${encodeURIComponent(id)}`,
     profile: '/mentor/profile',
     meetingLink: '/mentor/profile#meeting-link',
+    bankAccount: '/mentor/profile#bank-account',
   },
 
   admin: {

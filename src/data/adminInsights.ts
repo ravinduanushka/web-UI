@@ -92,9 +92,10 @@ interface AdminPaymentResponse {
   paidAt: string | null;
   createdAt: string;
   refund: { id: string; status: RefundStatus; amountCents: number } | null;
+  payout: { id: string; paidAt: string } | null;
 }
 
-interface AdminPaymentDetailResponse extends Omit<AdminPaymentResponse, 'refund'> {
+interface AdminPaymentDetailResponse extends Omit<AdminPaymentResponse, 'refund' | 'payout'> {
   orderId: string | null;
   studentPhone: string | null;
   mentorUserId: string | null;
@@ -109,6 +110,8 @@ interface AdminPaymentDetailResponse extends Omit<AdminPaymentResponse, 'refund'
     createdAt: string;
     processedAt: string | null;
   } | null;
+  payout: { id: string; amountCents: number; reference: string; note: string | null; paidAt: string; paidByName: string | null } | null;
+  mentorBankAccount: { bankName: string; branch: string; accountName: string; accountNumber: string } | null;
 }
 
 interface ActivityResponse {
@@ -232,10 +235,11 @@ const toPayment = (p: AdminPaymentResponse): AdminPayment => ({
   paidAt: p.paidAt,
   createdAt: p.createdAt,
   refund: p.refund ? { id: p.refund.id, status: p.refund.status, amount: fromCents(p.refund.amountCents) } : null,
+  payout: p.payout,
 });
 
 const toPaymentDetail = (p: AdminPaymentDetailResponse): AdminPaymentDetail => ({
-  ...toPayment({ ...p, refund: null }),
+  ...toPayment({ ...p, refund: null, payout: null }),
   orderId: p.orderId,
   studentPhone: p.studentPhone,
   mentorUserId: p.mentorUserId,
@@ -256,6 +260,15 @@ const toPaymentDetail = (p: AdminPaymentDetailResponse): AdminPaymentDetail => (
     createdAt: p.refund.createdAt,
     processedAt: p.refund.processedAt,
   },
+  payout: p.payout && {
+    id: p.payout.id,
+    amount: fromCents(p.payout.amountCents),
+    reference: p.payout.reference,
+    note: p.payout.note,
+    paidAt: p.payout.paidAt,
+    paidByName: p.payout.paidByName,
+  },
+  mentorBankAccount: p.mentorBankAccount,
 });
 
 export const toActivity = (a: ActivityResponse): ActivityEntry => ({
@@ -337,6 +350,11 @@ export const adminInsightsApi = {
   bookings: (filters: AdminListFilters) => listPage('/api/admin/bookings', filters, toAdminBooking),
   payments: (filters: AdminListFilters) => listPage('/api/admin/payments', filters, toPayment),
   payment: (paymentId: string) => api<AdminPaymentDetailResponse>(`/api/admin/payments/${paymentId}`).then(toPaymentDetail),
+  markPayout: ({ paymentId, reference, note }: { paymentId: string; reference: string; note?: string }) =>
+    api<AdminPaymentDetailResponse>(`/api/admin/payments/${paymentId}/payout`, {
+      method: 'POST',
+      body: { reference: reference.trim(), ...(note?.trim() ? { note: note.trim() } : {}) },
+    }).then(toPaymentDetail),
   activity: (filters: AdminListFilters) => listPage('/api/admin/activity', filters, toActivity),
 
   // live today, the admin sees every student's refund requests
@@ -364,6 +382,18 @@ export const useAdminPayment = (paymentId: string | null) =>
 export const useAdminActivity = (filters: AdminListFilters) =>
   useQuery({ queryKey: keys.adminActivity(filters), queryFn: () => adminInsightsApi.activity(filters), ...listOptions });
 export const useAdminRefunds = () => useQuery({ queryKey: keys.adminRefunds, queryFn: adminInsightsApi.refunds });
+
+// the list badges and the open detail both change
+export function useMarkPayout() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: adminInsightsApi.markPayout,
+    onSuccess: (detail) => {
+      client.setQueryData(keys.adminPayment(detail.id), detail);
+      return client.invalidateQueries({ queryKey: ['admin', 'payments'] });
+    },
+  });
+}
 
 // a refund changes payments, the booking and the revenue figures
 export function useDecideRefund() {

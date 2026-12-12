@@ -90,6 +90,7 @@ export function paymentColumns(href: PersonHref): DataColumn<AdminPayment>[] {
         <div className="flex flex-wrap gap-1">
           <Badge tone={paymentStatusMeta[p.status].tone}>{paymentStatusMeta[p.status].label}</Badge>
           {p.refund && <Badge tone={refundStatusMeta[p.refund.status].tone}>Refund: {refundStatusMeta[p.refund.status].label}</Badge>}
+          {p.status === 'PAID' && (p.payout ? <Badge tone="info">Mentor paid</Badge> : <Badge tone="brand">Mentor payout due</Badge>)}
         </div>
       ),
     },

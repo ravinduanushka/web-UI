@@ -180,11 +180,13 @@ function AllPayments() {
           if (items.length === 0) return <EmptyState icon={ReceiptText} title="No payments in this range" />;
           const sum = (pick: (s: string) => boolean) => items.filter((p) => pick(p.status)).reduce((t, p) => t + p.amount, 0);
           const platformFees = items.filter((p) => p.status === 'PAID').reduce((t, p) => t + p.platformFee, 0);
+          const owed = items.filter((p) => p.status === 'PAID' && !p.payout).reduce((t, p) => t + p.mentorEarning, 0);
           return (
             <>
-              <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 <StatCard label="Received" value={formatPrice(sum((s) => s === 'PAID'))} />
                 <StatCard label="Platform earnings" value={formatPrice(platformFees)} hint="LKR 500 per paid session" />
+                <StatCard label="Owed to mentors" value={formatPrice(owed)} hint="Paid sessions not yet sent" />
                 <StatCard label="Refunded" value={formatPrice(sum((s) => s === 'REFUNDED'))} />
                 <StatCard label="Failed payments" value={items.filter((p) => p.status === 'FAILED').length} />
               </div>

@@ -17,6 +17,8 @@ export interface MentorPayment {
   student: { id: string; name: string; email: string };
   session: { topic: string; status: AdminBookingStatus; startsAt: string; endsAt: string } | null;
   refund: { status: RefundStatus; amount: number } | null;
+  // the admin's bank transfer of the mentor's share
+  payout: { amount: number; reference: string; paidAt: string } | null;
 }
 
 // totals count only paid payments
@@ -29,4 +31,14 @@ export interface MentorPaymentSummary {
   pendingCount: number;
   refundedCount: number;
   refunded: number;
+  paidOut: number;
+  pendingPayout: number;
+}
+
+export interface MentorBankAccountDetails {
+  bankName: string;
+  branch: string;
+  accountName: string;
+  accountNumber: string;
+  updatedAt: string;
 }

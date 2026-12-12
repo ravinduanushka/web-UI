@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ReceiptText } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, ReceiptText } from 'lucide-react';
 import type { MentorPayment } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
@@ -10,9 +11,10 @@ import { ListSkeleton } from '@/components/common/ListSkeleton';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatCard } from '@/components/common/StatCard';
 import { WhenCell } from '@/components/admin/AdminCells';
-import { useMentorPayments, useMentorPaymentSummary } from '@/data/mentorPayments';
-import { formatPrice, formatSessionTime } from '@/lib/format';
+import { useMentorPayments, useMentorPaymentSummary, useMyBankAccount } from '@/data/mentorPayments';
+import { formatDate, formatPrice, formatSessionTime } from '@/lib/format';
 import { paymentStatusMeta, refundStatusMeta } from '@/lib/status';
+import { paths } from '@/app/paths';
 
 const FILTERS = [
   { value: 'PAID', label: 'Paid' },
@@ -68,6 +70,21 @@ const columns: DataColumn<MentorPayment>[] = [
     ),
   },
   {
+    key: 'payout',
+    header: 'Paid to you',
+    cell: (p) =>
+      p.payout ? (
+        <>
+          <p className="whitespace-nowrap font-medium text-success">{formatDate(p.payout.paidAt)}</p>
+          <p className="break-all text-xs text-ink-secondary">Ref {p.payout.reference}</p>
+        </>
+      ) : p.status === 'PAID' ? (
+        <Badge tone="brand">Pending</Badge>
+      ) : (
+        <span className="text-ink-muted">—</span>
+      ),
+  },
+  {
     key: 'reference',
     header: 'Reference',
     cell: (p) => (
@@ -86,12 +103,25 @@ function Summary() {
       {(s) => (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard label="Your earnings" value={formatPrice(s.totalEarnings)} hint={`From ${s.paidCount} paid session${s.paidCount === 1 ? '' : 's'}`} />
-          <StatCard label="Students paid" value={formatPrice(s.totalPaid)} />
+          <StatCard label="Paid to you" value={formatPrice(s.paidOut)} hint="Sent to your bank account" />
+          <StatCard label="Pending payout" value={formatPrice(s.pendingPayout)} hint="MentorConnect will send this" />
           <StatCard label="Platform fees" value={formatPrice(s.platformFees)} hint={`${formatPrice(s.platformFeePerSession)} per paid session`} />
-          <StatCard label="Awaiting payment" value={s.pendingCount} hint={s.refundedCount ? `${s.refundedCount} refunded` : undefined} />
         </div>
       )}
     </AsyncContent>
+  );
+}
+
+// earnings can only be sent once the mentor has added a bank account
+function BankAccountNotice() {
+  const account = useMyBankAccount();
+  if (account.isPending || account.error || account.data) return null;
+  return (
+    <p role="alert" className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft p-3 text-sm font-medium text-accent">
+      <AlertCircle className="size-4 shrink-0" aria-hidden />
+      Add your bank details so MentorConnect can send you your earnings.
+      <Link to={paths.mentorArea.bankAccount} className="underline underline-offset-2">Add bank details</Link>
+    </p>
   );
 }
 
@@ -107,6 +137,7 @@ export default function MentorPaymentsPage() {
         title="Payments"
         description="Payments from students who booked you. MentorConnect keeps LKR 500 of each paid session; the rest is your earning."
       />
+      <BankAccountNotice />
       <Summary />
 
       <div className="mb-4">

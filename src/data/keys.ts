@@ -36,6 +36,7 @@ export const keys = {
   savedMentors: ['savedMentors'] as const,
   mentorPayments: ['payments', 'mentor'] as const,
   mentorPaymentSummary: ['payments', 'mentor', 'summary'] as const,
+  myBankAccount: ['profile', 'mentor', 'bankAccount'] as const,
   conversations: (userId: string) => ['conversations', userId] as const,
   messages: (conversationId: string) => ['messages', conversationId] as const,
   contacts: (role: Role | undefined, query: string) => ['contacts', role, query] as const,
