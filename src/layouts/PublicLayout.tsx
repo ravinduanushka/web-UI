@@ -2,6 +2,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { Mail, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { WhatsAppIcon } from '@/components/common/WhatsAppButton';
+import { whatsappUrl } from '@/lib/whatsapp';
 import { useSession } from '@/auth/session';
 import { useAuthRedirect } from '@/auth/useAuthRedirect';
 import { homePathFor, paths } from '@/app/paths';
@@ -158,6 +160,16 @@ function Footer() {
               >
                 <Phone className="size-4 text-ink" />
                 <span>+94 77 123 4567</span>
+              </a>
+              <span className="text-ink/40">|</span>
+              <a
+                href={whatsappUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:underline"
+              >
+                <WhatsAppIcon className="size-4 text-ink" />
+                <span>Chat on WhatsApp</span>
               </a>
             </div>
 
