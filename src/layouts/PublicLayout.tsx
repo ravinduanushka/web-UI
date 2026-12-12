@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Mail, Phone } from 'lucide-react';
+import { MessageCircle, Mail, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { WhatsAppIcon } from '@/components/common/WhatsAppButton';
@@ -35,11 +35,20 @@ function YoutubeIcon({ className = 'size-4' }: { className?: string }) {
 }
 
 const LANDING_NAV = [
-  { label: 'Home', targetId: 'top' },
-  { label: 'Industries', targetId: 'industries' },
-  { label: 'Mentor', targetId: 'mentor' },
-  { label: 'About Us', targetId: 'about-us' },
+  { label: 'Why a mentor', targetId: 'why-mentor' },
+  { label: 'What you get', targetId: 'what-you-get' },
+  { label: 'How it works', targetId: 'how-it-works' },
+  { label: 'FAQ', targetId: 'faq' },
 ];
+
+// text wordmark of the home page header
+function LandingWordmark() {
+  return (
+    <Link to={paths.home} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="font-display text-2xl font-semibold tracking-tight text-ink">
+      Mentor<span className="text-coral">Connect.</span>
+    </Link>
+  );
+}
 
 function Navbar() {
   const user = useSession((s) => s.user);
@@ -74,11 +83,12 @@ function Navbar() {
         )}
       >
         <div className={cn('flex items-center', isLanding && 'pl-2 sm:pl-3')}>
-          <BrandLogo />
+          {isLanding ? <LandingWordmark /> : <BrandLogo />}
         </div>
 
         {isLanding ? (
-          <nav aria-label="Main" className="flex items-center gap-5 sm:gap-8 lg:gap-10 text-sm sm:text-base font-medium text-ink-secondary">
+          <>
+          <nav aria-label="Main" className="hidden items-center gap-8 text-base font-medium text-ink-secondary md:flex lg:gap-10">
             {LANDING_NAV.map((item) => (
               <a
                 key={item.label}
@@ -93,6 +103,14 @@ function Navbar() {
               </a>
             ))}
           </nav>
+          <button
+            type="button"
+            onClick={() => handleLandingScroll('about-us')}
+            className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-hover sm:px-6"
+          >
+            <MessageCircle className="size-4" aria-hidden /> Contact us
+          </button>
+          </>
         ) : (
           <>
             <nav aria-label="Main" className="hidden items-center gap-6 text-sm font-semibold md:flex">
