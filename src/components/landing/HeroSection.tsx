@@ -147,15 +147,32 @@ export function HeroSection({ onLogIn, onGetStarted }: HeroSectionProps) {
           <span className="size-2 rounded-full bg-emerald-400" aria-hidden /> For undergraduates &amp; fresh graduates
         </span>
 
-        <p className="mt-8 font-hand text-2xl text-coral sm:text-3xl">( Connect. Learn. Grow. )</p>
+        <div className="mt-8 flex items-center gap-3 text-ink-secondary">
+          <span className="flex -space-x-2" aria-hidden>
+            {[
+              ['AS', 'bg-orange-600'],
+              ['KR', 'bg-blue-600'],
+              ['DP', 'bg-emerald-500'],
+            ].map(([initials, color]) => (
+              <span key={initials} className={cn('flex size-9 items-center justify-center rounded-full text-xs font-bold text-white ring-2 ring-page', color)}>
+                {initials}
+              </span>
+            ))}
+          </span>
+          <p className="text-base sm:text-lg">Mentors from engineering, design and product teams.</p>
+        </div>
 
-        <h1 className="mt-2 font-display text-5xl leading-[1.02] font-semibold tracking-tighter text-ink sm:text-7xl lg:text-[88px]">
-          <span className="text-ink">Bridge the gap</span>
+        <h1 className="mt-6 font-display text-5xl leading-[1.02] font-semibold tracking-tighter text-ink sm:text-7xl lg:text-[110px]">
+          <span>Start </span>
+          <span className="mx-1 inline-block -translate-y-1 rounded-full bg-gradient-to-br from-coral to-coral-deep px-7 py-1 align-middle font-mono text-3xl font-bold text-white shadow-xl shadow-coral/30 sm:px-9 sm:text-5xl lg:text-6xl">
+            1:1
+          </span>
+          <span className="text-coral"> your Career</span>
           <br />
-          <span className="text-coral">between university</span>
+          <span className="text-ink-soft">with a mentor</span>
           <br />
-          <span className="text-ink-soft">and </span>
-          <span className="text-ink">industry.</span>
+          <span className="text-ink-soft">who&apos;s </span>
+          <span>Been There</span>
         </h1>
 
         <p className="mt-8 max-w-xl text-base text-ink-secondary sm:text-lg">
